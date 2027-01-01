@@ -531,7 +531,7 @@ async function grade(m, r, feedback) {
     return;
   }
   if (!r.a) toast("Stockfish unavailable");
-  else feedback?.(r.a.grade);
+  feedback?.(r.a?.grade);
   save();
   render();
 }

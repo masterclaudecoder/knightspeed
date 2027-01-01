@@ -33,7 +33,7 @@ const { chromium } = require("playwright"),
     await p.waitForFunction(() => heard.length === 3);
     await p.tap("#settings");
     await p.tap("#sounds summary");
-    assert.deepEqual(await heard(), [38, 66, 70]);
+    assert.deepEqual(await heard(), [19, 26, 88]);
     assert.deepEqual(await p.evaluate(() => pulses), ["move"]);
     assert(await p.isChecked("#haptics"));
     assert.deepEqual(
@@ -81,7 +81,7 @@ const { chromium } = require("playwright"),
     await p.tap("[data-s=e7]");
     await p.tap("[data-s=e5]");
     await p.waitForFunction(() => heard.length === 5);
-    assert.deepEqual((await heard()).slice(2), [38, 66, 70]);
+    assert.deepEqual((await heard()).slice(2), [19, 26, 88]);
     await p.tap("#settings");
     await p.tap("#sounds summary");
     await set("tile", 0);

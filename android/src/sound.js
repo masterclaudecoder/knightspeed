@@ -45,11 +45,12 @@ const choices = {
   move: "Move grades",
   king: "Check and checkmate",
 };
+const defaults = { tile: 55, checking: 35, clock: 75, move: 60, king: 75 };
 function volume(key) {
   const saved = localStorage.getItem("volume-" + key);
   if (saved != null) return Number(saved);
   if (localStorage.getItem("sound-" + key) === "off") return 0;
-  return { tile: 55, checking: 35, clock: 75, move: 60, king: 75 }[key];
+  return defaults[key];
 }
 let context,
   previous = 0,
@@ -96,7 +97,15 @@ document.addEventListener(
   },
   true,
 );
-function cue(key, name, delay = 0) {
+// Use the audio clock for sample-accurate spacing, including when analysis is slow.
+const scheduled = new Map();
+function cancelPending() {
+  for (const [source, at] of scheduled) {
+    if (at > source.context.currentTime) source.stop();
+  }
+  scheduled.clear();
+}
+function cue(key, name, at) {
   if (
     !volume(key) ||
     !buffers[name] ||
@@ -107,16 +116,24 @@ function cue(key, name, delay = 0) {
   const source = context.createBufferSource();
   source.buffer = buffers[name];
   const gain = context.createGain();
-  gain.gain.value = volume(key) / 100;
+  // Move assets are mastered at the preview levels. Keep button gains unchanged.
+  gain.gain.value = volume(key) / (key === "tile" ? 100 : defaults[key]);
   source.connect(gain);
   gain.connect(context.destination);
-  source.start(context.currentTime + delay);
+  if (at != null && at > context.currentTime) {
+    scheduled.set(source, at);
+    source.onended = () => scheduled.delete(source);
+  }
+  const start = Math.max(at ?? 0, context.currentTime);
+  source.start(start);
+  return start + source.buffer.duration;
 }
 function tile() {
   previous = (previous + 1 + Math.floor(Math.random() * 2)) % 3;
   cue("tile", "tile" + previous);
 }
 export function invalidate() {
+  cancelPending();
   sequence++;
   pendingCheck = false;
 }
@@ -125,11 +142,13 @@ function pulse(kind) {
   if (!document.hidden && localStorage.getItem("haptics") !== "off")
     window.KnightCloud?.haptic?.(kind);
 }
-let lastCheck = -Infinity,
+let processingAt = -Infinity,
+  lastCheck = -Infinity,
   pendingCheck = false;
 export function checkingSound() {
   const now = performance.now();
   if (pendingCheck && now - lastCheck < 1000) return;
+  processingAt = context?.currentTime ?? 0;
   lastCheck = now;
   pendingCheck = true;
   cue("checking", "checking");
@@ -143,32 +162,34 @@ export function lessonCue(san) {
   if (name) cue("king", name);
 }
 export function moveSound(san) {
-  const token = ++sequence,
-    time = performance.now();
+  cancelPending();
+  const token = ++sequence;
   pulse("move");
-  if (!pendingCheck || time - lastCheck >= 1000) checkingSound();
+  if (!pendingCheck || performance.now() - lastCheck >= 1000) checkingSound();
   pendingCheck = false;
-  const wait = Math.max(0, 90 - (time - lastCheck));
-  cue("clock", "clock", wait / 1000);
+  const registeredAt = Math.max(
+    context?.currentTime ?? 0,
+    processingAt + 0.066,
+  );
+  cue("clock", "clock", registeredAt);
   const alert = kingCue(san);
-  const alertDelay = wait + 102;
-  if (alert)
-    setTimeout(() => {
-      if (sequence === token) cue("king", alert);
-    }, alertDelay);
-  return (grade) => {
-    // Let mate conclude the game. With alerts muted, keep normal grade audio.
-    const audible = alert && volume("king") > 0;
-    if (audible && alert === "mate") return;
-    const elapsed = performance.now() - time;
+  const earliest = registeredAt + 0.075;
+  let finished = false;
+  let fallback;
+  function feedback(grade) {
+    if (finished || sequence !== token) return;
+    finished = true;
+    clearTimeout(fallback);
     const name = clips[grade] ? grade : "Good";
-    setTimeout(
-      () => {
-        if (sequence === token) cue("move", name);
-      },
-      Math.max(0, (audible ? alertDelay + 245 : wait + 150) - elapsed),
-    );
-  };
+    const end = grade ? cue("move", name, earliest) : undefined;
+    if (alert) cue("king", alert, end == null ? earliest : end + 0.09);
+  }
+  // A stalled engine must not suppress a legal check or mate.
+  if (alert) {
+    if (!volume("move")) feedback(null);
+    else fallback = setTimeout(() => feedback(null), 1500);
+  }
+  return feedback;
 }
 export function soundPanel(host, icon) {
   const box = document.createElement("details");

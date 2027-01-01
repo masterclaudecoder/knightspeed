@@ -223,7 +223,7 @@ const { chromium } = require("playwright"),
     await p.waitForSelector("[data-s=e4] img", { state: "attached" });
     await p.waitForTimeout(1200);
     assert.notEqual(await p.textContent("#clockb"), "10:00");
-    assert.deepEqual(await p.evaluate(() => cues.slice(0, 2)), [38, 66]);
+    assert.deepEqual(await p.evaluate(() => cues.slice(0, 2)), [19, 26]);
     async function held() {
       const before = await p.textContent("#clockb");
       await p.waitForTimeout(1200);

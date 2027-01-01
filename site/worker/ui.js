@@ -862,6 +862,22 @@ async function reports(admin, key) {
 function changes() {
   const versions = [
     [
+      "4.0.2",
+      [
+        "Bounce gives check a soft double tap and checkmate three descending taps",
+      ],
+      [
+        "Checkmate now plays the move grade before the alert",
+        "Undo cancels pending move sounds",
+      ],
+      [
+        "Check and checkmate follow the end of the grade by 90 ms",
+        "Forced uses one firm pop and Tricky finishes with a softer, lower tap",
+        "Processing and move registration are shorter and quieter",
+      ],
+      ["Click accents from move grades"],
+    ],
+    [
       "4.0.1",
       [
         "Distinct sounds for check and checkmate",
