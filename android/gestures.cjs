@@ -104,9 +104,10 @@ const { chromium } = require("playwright"),
     await face.waitFor();
     assert.equal(await p.locator(".saved").count(), 2);
     await p.tap('[data-index="1"]');
-    await p.tap("#grades summary");
+    await p.tap("#gradesTab");
     await p.waitForTimeout(330);
     await shot("grades");
+    await p.tap("#movesTab");
     await p.tap('[data-row="4"]');
     await p.waitForTimeout(240);
     await shot("attack");

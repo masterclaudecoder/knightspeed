@@ -98,7 +98,7 @@ const { chromium } = require("playwright"),
     await p.waitForSelector('#status:text("Board found")');
     await p.click("#scanHub");
     await p.click("#scan");
-    await p.click("#learn");
+    await p.click("#trainSet");
     await p.click("#confirmLearn");
     await p.waitForSelector("#waiting");
     await p.evaluate(() => setTimeout(() => draw(6), 120));

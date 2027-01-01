@@ -112,6 +112,10 @@ function step() {
   };
   search(2, quick ? depth - 3 : depth);
 }
+export function clearReviewCache(depth) {
+  const prefix = edition + " " + depth + " ";
+  for (const key of cache.keys()) if (key.startsWith(prefix)) cache.delete(key);
+}
 export function evaluate(fen, depth) {
   const key = edition + " " + depth + " " + fen;
   if (!cache.has(key))

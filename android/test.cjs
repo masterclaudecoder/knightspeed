@@ -81,17 +81,20 @@ const { chromium } = require("playwright"),
     assert.match(await p.innerText("#line"), /Black wins by mate/);
     assert.equal(await p.textContent("#clockw"), "03:04");
     await p.click("#line");
+    await p.click("#movesTab");
     await p.waitForSelector('[data-row="2"] .mark[title="Blunder"]');
-    assert.equal(await p.locator(".legend button").count(), 12);
-    assert.equal(await p.locator(".legend .mark.trail svg").count(), 12);
+
     await p.click('[data-row="2"]');
     await p.waitForSelector(".advice");
     assert.match(await p.innerText(".advice"), /mate/i);
     await p.click("#close");
-    await p.click("#grades summary");
+    await p.click("#gradesTab");
+    assert.equal(await p.locator(".legend button").count(), 12);
+    assert.equal(await p.locator(".legend .mark.trail svg").count(), 12);
     await p.click('[data-grade="Brilliant"]');
     assert.match(await p.innerText("dialog"), /sacrifice/);
     await p.click("#close");
+    await p.click("#movesTab");
     await p.click('[data-row="3"]');
     assert.match(await p.innerText("dialog"), /Checkmate/);
     await p.click("#close");
@@ -116,7 +119,7 @@ const { chromium } = require("playwright"),
     await p.selectOption("#reviewDepth", "18");
     await p.click("#close");
     await p.click("#deepReview");
-    assert.match(await p.innerText("#deepReview"), /Review at depth 18/);
+    assert.match(await p.innerText("#deepReview"), /Reanalyze game/);
     await p.click("#settings");
     await p.click("#analysisOptions summary");
     await p.click("#new");
@@ -151,7 +154,7 @@ const { chromium } = require("playwright"),
       { timeout: 45000 },
     );
     await p.click('[data-row="0"]');
-    await p.click(".engineDetails summary");
+    await p.click("#engineInfo");
     assert.match(
       await p.innerText("dialog"),
       /Stockfish 19 Standard, depth 14/,
@@ -199,6 +202,7 @@ const { chromium } = require("playwright"),
     assert.equal(await p.innerText("#translation"), "Queen from e1 to b4.");
     await p.click("#close");
     await p.click("#moveList");
+    await p.click("#statsTab");
     await p.click("#advantage");
     assert.equal(await p.locator("#positionView .last").count(), 2);
     console.log(

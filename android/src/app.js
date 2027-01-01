@@ -1,3 +1,6 @@
+import { learn as openLessons } from "./learn";
+import { moveText, isNatural, setNatural } from "./notation";
+import { GraduationCap, Languages } from "lucide";
 import { request, configure, stopBot } from "./opponent";
 import { previewGrade } from "./sound";
 import {
@@ -15,8 +18,6 @@ import { gradeOrder, trail } from "./trails";
 import {
   boardReview,
   recaps,
-  overview,
-  graph,
   inspectMove,
   notation,
   moveIcon,
@@ -75,6 +76,7 @@ import {
   Check,
 } from "lucide";
 import {
+  clearReviewCache,
   evaluate,
   analyze,
   tactic,
@@ -109,7 +111,7 @@ function icon(paths, size = 23) {
   );
 }
 const names = { w: "White", b: "Black" },
-  pages = ["game", "review", "history"],
+  pages = ["game", "review", "history", "learn"],
   read = (key, d) => JSON.parse(localStorage.getItem(key) || "null") ?? d;
 const undoReferences = new WeakMap();
 let diagnosis = null,
@@ -276,6 +278,8 @@ function load(data) {
   paused = data?.paused || false;
   for (const r of rows) {
     const m = game.move(r.lan);
+    r.captured = m.captured;
+    r.flags = m.flags;
     if (!r.a) grade(m, r);
   }
   show(0);
@@ -481,20 +485,26 @@ function completeAt(row, depth) {
     row.a.depth >= depth
   );
 }
-async function deepReview(list, fen) {
+async function deepReview(list, fen, force = false) {
   const depth = depthFor("reviewDepth");
-  if (!list.length || list.every((r) => completeAt(r, depth))) return;
+  if (!list.length || (!force && list.every((r) => completeAt(r, depth))))
+    return;
   cancelReview();
-  const job = (deepJob = { list, depth, fen });
+  if (force) clearReviewCache(depth);
+  const job = (deepJob = { list, depth, fen, progress: 0 });
   if (tab === 1) review();
   try {
     const replay = new Chess(fen);
     for (const r of list) {
       const move = replay.move(r.lan);
-      if (completeAt(r, depth)) continue;
+      if (!force && completeAt(r, depth)) {
+        job.progress++;
+        continue;
+      }
       const a = await analyze(move, depth);
       if (deepJob !== job) return;
       if (!a) throw Error();
+      job.progress++;
       Object.assign(a, recaps(move, a));
       r.a = a;
       id("translation")?.refresh?.(r);
@@ -519,7 +529,7 @@ function play(from, to, promotion) {
   ) {
     selected = null;
     render();
-    return toast("Follow the blue move");
+    return toast("Follow the gold arrow");
   }
   if (computer()) promotion = guideMove.promotion;
   tick();
@@ -568,6 +578,8 @@ function play(from, to, promotion) {
   const r = {
     lan: m.lan,
     san: m.san,
+    captured: m.captured,
+    flags: m.flags,
     color: m.color,
     time: { ...times },
     tactic: tactic(m),
@@ -615,6 +627,36 @@ function tap(s) {
   } else return toast(names[game.turn()] + " to move");
   render();
 }
+function capturedBy(c) {
+  if (live || !rows.length) return "";
+  const material = { p: 1, b: 3, n: 3, r: 5, q: 9, k: 0 };
+  const balance = game
+    .board()
+    .flat()
+    .reduce(
+      (n, p) => (p ? n + material[p.type] * (p.color === c ? 1 : -1) : n),
+      0,
+    );
+  const taken = rows
+    .filter((m) => m.color === c && m.captured)
+    .map((m) => m.captured)
+    .sort((a, b) => material[a] - material[b]);
+  if (!taken.length && balance <= 0) return "";
+  return (
+    '<span class="captured">' +
+    taken
+      .map(
+        (type) =>
+          '<img alt="" src="' +
+          (c === "w" ? "b" : "w") +
+          type.toUpperCase() +
+          '.png">',
+      )
+      .join("") +
+    (balance > 0 ? "<b>+" + balance + "</b>" : "") +
+    "</span>"
+  );
+}
 function player(c) {
   return (
     '<div class="avatar ' +
@@ -634,9 +676,7 @@ function player(c) {
               : opponent.elo)
       : names[c]) +
     "</span>" +
-    (rows.length && game.turn() === c && !result()
-      ? '<span class="turnCue" aria-hidden="true">to move</span>'
-      : "") +
+    capturedBy(c) +
     '<div class="clock ' +
     c +
     (running && playSurface() && game.turn() === c ? " live" : "") +
@@ -747,31 +787,51 @@ function render() {
       : "Start clock";
   id("run").disabled = !!result();
   id("undo").disabled = !rows.length;
-  const side = id("sideMoves"),
-    atEnd = side.scrollHeight - side.scrollTop - side.clientHeight < 10;
-  side.innerHTML = rows.length
+  const side = id("sideMoves");
+  const atEnd =
+    side.scrollHeight - side.scrollTop - side.clientHeight < 10 &&
+    side.scrollWidth - side.scrollLeft - side.clientWidth < 10;
+  const first = Number(startFen?.split(" ")[5] || 1),
+    offset = Number(startFen?.split(" ")[1] === "b");
+  const html = rows.length
     ? rows
         .map(
           (r, i) =>
             '<button data-ply="' +
             i +
-            '">' +
+            '"><small>' +
+            Math.floor(first + (i + offset) / 2) +
+            "</small>" +
             moveIcon(r) +
-            notation(r.san) +
-            mark(r) +
+            notation(moveText(r, true)) +
+            (badges ? mark(r) : "") +
             "</button>",
         )
         .join("")
-    : "<small>Moves</small>";
-  side
-    .querySelectorAll("button")
-    .forEach(
-      (b, i) =>
-        (b.onclick = () => inspectMove(rows, startFen, i, modal, icon, mark)),
-    );
-  if (atEnd || side.dataset.count !== String(rows.length))
+    : '<button class="wide" id="boardSetup">' +
+      icon(Pencil, 17) +
+      'Set position</button><button class="wide" id="boardLearn">' +
+      icon(GraduationCap, 19) +
+      "Practice</button>";
+  if (side.lastHTML !== html) {
+    side.innerHTML = side.lastHTML = html;
+    side.classList.toggle("empty", !rows.length);
+    side
+      .querySelectorAll("[data-ply]")
+      .forEach(
+        (b, i) =>
+          (b.onclick = () => inspectMove(rows, startFen, i, modal, icon, mark)),
+      );
+    if (!rows.length) {
+      id("boardSetup").onclick = () => editPosition();
+      id("boardLearn").onclick = () => $("nav button:nth-child(5)").click();
+    }
+  }
+  if (!live && !tab && (atEnd || side.dataset.count !== String(rows.length))) {
     side.scrollTop = side.scrollHeight;
-  side.dataset.count = rows.length;
+    side.scrollLeft = side.scrollWidth;
+    side.dataset.count = String(rows.length);
+  }
   guidePlayer();
   cameraControls();
   line();
@@ -782,6 +842,7 @@ function line() {
   const last = rows.at(-1),
     end = result(),
     el = id("line");
+  id("moveList").hidden = !rows.length;
   const grade = badges && last?.a?.grade;
   el.className =
     warning && !end ? (diagnosis?.illegal ? "warn illegal" : "warn") : "";
@@ -793,7 +854,7 @@ function line() {
         icon(ChevronRight, 16)
       : last
         ? moveIcon(last) +
-          notation(last.san) +
+          notation(moveText(last)) +
           (grade
             ? '<span class="verdict" style="--accent:' +
               tint() +
@@ -803,21 +864,37 @@ function line() {
               "</span>"
             : "") +
           icon(ChevronRight, 16)
-        : icon(Clock3, 18) + names[game.turn()] + " to move";
+        : icon(Gamepad2, 18) +
+          mode[0].toUpperCase() +
+          mode.slice(1) +
+          icon(ChevronRight, 16);
 }
+// Changing posture can turn the vertical list into a horizontal strip.
+new ResizeObserver(([entry]) => {
+  const side = entry.target;
+  if (!entry.contentRect.width || !side.dataset.count) return;
+  side.scrollLeft = side.scrollWidth;
+  side.scrollTop = side.scrollHeight;
+}).observe(id("sideMoves"));
+let leaveLearn;
 function show(i) {
+  leaveLearn?.();
+  leaveLearn = null;
   if (i === 2) delete id("history").dataset.key;
   tab = i;
   pages.forEach((p, j) => (id(p).hidden = i !== j));
   const selectedTab = i ? i + 1 : live ? 0 : 1;
   id("game").classList.toggle("liveView", live);
-  $("nav").innerHTML = ["Camera", "Board", "Analysis", "History"]
+  $("nav").innerHTML = ["Camera", "Board", "Analysis", "History", "Learn"]
     .map(
       (t, j) =>
         '<button class="' +
         (selectedTab === j ? "active" : "") +
         '">' +
-        icon([Camera, LayoutGrid, ChartNoAxesColumn, History][j], 23) +
+        icon(
+          [Camera, LayoutGrid, ChartNoAxesColumn, History, GraduationCap][j],
+          23,
+        ) +
         t +
         "</button>",
     )
@@ -842,6 +919,7 @@ function show(i) {
         }),
     );
   $("main").scrollTop = 0;
+  if (i === 3) leaveLearn = openLessons(id("learn"), icon);
   render();
   window.scrollTo(0, 0);
 }
@@ -909,7 +987,7 @@ id("undo").onclick = () => {
   const resume = running,
     wasPaused = paused;
   recovery(
-    "Undo " + move.san + "?",
+    "Undo " + moveText(move, true) + "?",
     diagram(before, changed) +
       undoInstructions(move) +
       '<small id="undoState" role="status">Restore marked pieces.</small><button class="primary" id="confirmUndo" disabled>Continue</button><button id="verifyUndo" hidden>Verify manually</button>',
@@ -955,18 +1033,23 @@ id("undo").onclick = () => {
     if (resume) start();
     else render();
     save();
-    toast("Undone. " + names[game.turn()] + " to move");
+    toast("Move undone");
   };
 };
 id("moveList").innerHTML = icon(List, 20);
 id("moveList").onclick = () =>
   switchPage(1, () => {
     show(1);
-    id("moves")?.scrollIntoView({ block: "start" });
+    (id("movesTab") || id("showMoves"))?.click();
   });
 id("line").onclick = () => {
   if (!result() && warning && vision.tracking()) return id("sync").click();
-  if (result() || !rows.length) return switchPage(1, () => show(1));
+  if (result()) return switchPage(1, () => show(1));
+  if (!rows.length) {
+    id("settings").click();
+    $(".settingsTabs button:nth-child(2)").click();
+    return;
+  }
   inspectMove(rows, startFen, rows.length - 1, modal, icon, mark);
 };
 function closeFeed() {
@@ -1037,9 +1120,7 @@ function cameraControls() {
         : opening
           ? "Opening camera…"
           : result() ||
-            (stage === "resume"
-              ? names[game.turn()] + " to move"
-              : "Frame the full board")) +
+            (stage === "resume" ? "Resume game" : "Frame the full board")) +
       "</b>" +
       (cameraError
         ? "<small>Allow camera access in Settings</small>"
@@ -1049,7 +1130,7 @@ function cameraControls() {
             ? '<button id="showFinal">Review game</button>'
             : "<small>" +
               (stage === "resume"
-                ? (rows.length ? "Last move " + rows.at(-1).san + ". " : "") +
+                ? (rows.length ? moveText(rows.at(-1), true) + ". " : "") +
                   "Line up the board to resume"
                 : "Keep all four corners in view, then tap Track") +
               '</small><button id="position">' +
@@ -1081,7 +1162,7 @@ function cameraControls() {
   const caption = result()
     ? "Game over"
     : accepted
-      ? rows.at(-1).san + " recorded"
+      ? moveText(rows.at(-1), true) + " recorded"
       : notice === "Check position" && vision.suggestedMove()
         ? "Review move"
         : guidance[notice] || notice;
@@ -1189,6 +1270,12 @@ function cameraControls() {
                 ? "Resume camera"
                 : "Open camera");
   if (result()) button.disabled = false;
+  else if (!live) {
+    button.disabled = false;
+    button.innerHTML = rows.length
+      ? icon(ChartNoAxesColumn, 20) + "Analysis"
+      : icon(Plus, 20) + "New game";
+  }
 }
 function menu(open) {
   if (open !== !id("toolMenu").hidden) {
@@ -1456,6 +1543,8 @@ document.addEventListener(
 id("manual").onclick = () => vision.manual();
 id("rotate").onclick = () => vision.rotateGrid();
 id("camera").onclick = () => {
+  if (!live && !result())
+    return rows.length ? switchPage(1, () => show(1)) : newGame();
   if (vision.frozen()) return vision.manual();
   if (result()) return endGame();
   id("zoomBar").hidden = true;
@@ -1721,7 +1810,21 @@ id("settings").onclick = () => {
     "Analysis & indicators",
     ChartNoAxesColumn,
   );
+  const display = document.createElement("label");
+  display.innerHTML =
+    "<span>" +
+    icon(Languages, 18) +
+    ' Natural notation</span><input type="checkbox" id="naturalNotation">';
+  const natural = display.querySelector("input");
+  natural.checked = isNatural();
+  natural.onchange = () => {
+    setNatural(natural.checked);
+    if (tab === 3) id("learn").refreshNotation?.();
+    id("idle").dataset.key = "";
+    render();
+  };
   engine.append(
+    display,
     ...["indicatorStyle", "edition", "liveDepth", "reviewDepth"].map(
       (key) => id(key).parentElement,
     ),
@@ -1863,149 +1966,18 @@ id("time").onclick = () => {
 };
 function review() {
   const list = view?.rows || rows;
-  const opened = ["patterns", "grades"].filter((key) => id(key)?.open);
-  let html =
-    '<div class="reviewHeader"><h2>' +
-    (view ? view.date : "Analysis") +
-    '</h2><div id="engineReview"></div></div>';
   if (!list.length) {
     id("review").innerHTML =
-      html +
       '<div class="emptyReview">' +
       icon(ChartNoAxesColumn, 44) +
       '<h2>No moves yet</h2><button class="primary" id="return">Back to game</button></div>';
     id("return").onclick = () => switchPage(-1, () => show(0));
     return;
   }
-  html +=
-    '<div id="reviewBoard"></div>' +
-    overview(list, icon) +
-    graph(list) +
-    '<details class="fold" id="grades"><summary>' +
-    icon(Star, 18) +
-    "Move grades</summary>" +
-    (trails
-      ? '<small class="trailKey">Stripes show accuracy. Peaks mark exceptional moves. Diamonds show errors.</small>'
-      : "") +
-    '<div class="legend">' +
-    gradeOrder
-      .map(
-        (g) =>
-          '<button data-grade="' +
-          g +
-          '">' +
-          mark({ a: { grade: g } }) +
-          g +
-          "<strong>" +
-          list.filter((r) => r.a?.grade === g).length +
-          "</strong></button>",
-      )
-      .join("") +
-    '</div></details><div id="moves"><small></small><small>White</small><small>Black</small></div>';
-  const fullmove = Number(
-    (view?.startFen || (!view && startFen) || "").split(" ")[5] || 1,
-  );
-  const display = list[0]?.color === "b" ? [null, ...list] : list;
-  for (let i = 0; i < display.length; i += 2) {
-    html +=
-      '<div class="move">' +
-      (fullmove + i / 2) +
-      "." +
-      display
-        .slice(i, i + 2)
-        .map((r, j) =>
-          !r
-            ? "<span></span>"
-            : '<button data-row="' +
-              (i + j - (display === list ? 0 : 1)) +
-              '">' +
-              notation(r.san) +
-              mark(r) +
-              "</button>",
-        )
-        .join("") +
-      "</div>";
-  }
-  // Keep the summary, folds and scroll anchor mounted as each engine result arrives.
-  const root = id("review"),
-    next = document.createElement("template");
-  next.innerHTML = html;
-  const nodes = [...next.content.children];
-  if (root.children.length === nodes.length && root.querySelector("#grades")) {
-    nodes.forEach((node, i) => {
-      const old = root.children[i];
-      if (old.id !== node.id || old.tagName !== node.tagName) {
-        old.replaceWith(node);
-        return;
-      }
-      if (old.classList.contains("reviewHeader")) {
-        old.querySelector("h2").textContent =
-          node.querySelector("h2").textContent;
-        return;
-      }
-      if (old.id === "reviewBoard") return;
-      if (old.innerHTML !== node.innerHTML) {
-        if (
-          old.tagName === "DETAILS" &&
-          old.children.length === node.children.length
-        )
-          old.lastElementChild.replaceWith(node.lastElementChild);
-        else old.replaceChildren(...node.childNodes);
-      }
-    });
-  } else root.replaceChildren(...nodes);
-  for (const key of opened) id(key).open = true;
-  const inspect = (i) =>
-    inspectMove(list, view ? view.startFen : startFen, i, modal, icon, mark);
-  boardReview(list, view ? view.startFen : startFen, inspect, icon, mark);
-  id("metrics").onclick = () =>
-    modal(
-      "Game stats",
-      "<p>Lichess estimate after 10 scored turns per side. Average error about 300 points on annotated online games. Short games and shallow searches are less reliable. This is not a FIDE rating.</p><p>Precise moves lose under 0.35 pawns or match Stockfish.</p><p>Errors count misses, mistakes and blunders.</p><p>100 cp = 1 pawn. Average loss caps each move at 500 cp.</p>",
-    );
-  if (id("advantage"))
-    id("advantage").onclick = (e) => {
-      const rect = e.currentTarget.querySelector("svg").getBoundingClientRect();
-      const i = e.detail
-        ? Math.round(((e.clientX - rect.left) * list.length) / rect.width) - 1
-        : list.length - 1;
-      inspect(Math.min(list.length - 1, Math.max(0, i)));
-    };
-  id("review")
-    .querySelectorAll("[data-inspect]")
-    .forEach((b) => (b.onclick = () => inspect(Number(b.dataset.inspect))));
-  const panel = id("engineReview");
-  panel.replaceChildren();
-  if (list.length) {
-    const depth = depthFor("reviewDepth"),
-      count = list.filter((r) => completeAt(r, depth)).length;
-    const active = deepJob?.list === list;
-    if (active || (!playSurface() && count < list.length)) {
-      const button = document.createElement("button");
-      button.id = "deepReview";
-      button.className = "reviewAction";
-      if (active) {
-        const progress = document.createElement("small");
-        progress.textContent = count + " of " + list.length + " reviewed";
-        panel.append(progress);
-      }
-      button.textContent = active ? "Stop review" : "Review at depth " + depth;
-      button.onclick = () =>
-        active
-          ? cancelReview()
-          : deepReview(list, view ? view.startFen : startFen);
-      panel.append(button);
-    } else {
-      panel.innerHTML =
-        "<small>" +
-        (count === list.length
-          ? edition + " at depth " + depth
-          : vision.tracking()
-            ? "Live tracking"
-            : "Live analysis") +
-        "</small>";
-    }
-  }
+  const fen = view ? view.startFen : startFen;
+  const depth = depthFor("reviewDepth");
+  const complete = list.every((r) => completeAt(r, depth));
+  const active = deepJob?.list === list;
   const descriptions = {
     Brilliant: "A strong piece sacrifice.",
     Great: "Much stronger than the alternatives.",
@@ -2020,43 +1992,64 @@ function review() {
     Mistake: "A loss of 150 to 299 centipawns.",
     Blunder: "A loss of at least 300 centipawns.",
   };
-  id("review")
-    .querySelectorAll("[data-grade]")
-    .forEach(
-      (b) =>
-        (b.onclick = () => {
-          const g = b.dataset.grade;
-          previewGrade(g);
-          modal(
-            g,
-            "<p>" +
-              descriptions[g] +
-              "</p>" +
-              list
-                .filter((r) => r.a?.grade === g)
-                .map(
-                  (r) =>
-                    '<button class="wide" data-detail="' +
-                    list.indexOf(r) +
-                    '">' +
-                    names[r.color] +
-                    " " +
-                    notation(r.san) +
-                    mark(r) +
-                    "</button>",
-                )
-                .join(""),
-          );
-          dlg
-            .querySelectorAll("[data-detail]")
-            .forEach(
-              (b) => (b.onclick = () => inspect(Number(b.dataset.detail))),
-            );
-        }),
-    );
-  id("review")
-    .querySelectorAll("[data-row]")
-    .forEach((b) => (b.onclick = () => inspect(Number(b.dataset.row))));
+
+  boardReview({
+    list,
+    fen,
+    icon,
+    mark,
+    modal,
+    title: view ? view.date : "Analysis",
+    active,
+    complete,
+    count: deepJob?.progress || 0,
+    action: () => (active ? cancelReview() : deepReview(list, fen, complete)),
+    legend: () =>
+      (trails
+        ? '<small class="trailKey">Stripes for accuracy, peaks for exceptional moves, diamonds for errors.</small>'
+        : "") +
+      '<div class="legend">' +
+      gradeOrder
+        .map(
+          (g) =>
+            '<button data-grade="' +
+            g +
+            '">' +
+            mark({ a: { grade: g } }) +
+            g +
+            "<strong>" +
+            list.filter((r) => r.a?.grade === g).length +
+            "</strong></button>",
+        )
+        .join("") +
+      "</div>",
+    chooseGrade: (g, inspect) => {
+      previewGrade(g);
+      modal(
+        g,
+        "<p>" +
+          descriptions[g] +
+          "</p>" +
+          list
+            .map((r, i) =>
+              r.a?.grade === g
+                ? '<button class="wide" data-detail="' +
+                  i +
+                  '">' +
+                  names[r.color] +
+                  " " +
+                  notation(moveText(r, true)) +
+                  mark(r) +
+                  "</button>"
+                : "",
+            )
+            .join(""),
+      );
+      dlg
+        .querySelectorAll("[data-detail]")
+        .forEach((b) => (b.onclick = () => inspect(Number(b.dataset.detail))));
+    },
+  });
 }
 let archiveFilter = false;
 function history(force = true) {
@@ -2148,6 +2141,7 @@ window.back = () => {
   if (dlg.open && id("backScan")) id("backScan").click();
   else if (dlg.open && id("scanBack")) id("scanBack").click();
   else if (dlg.open) dlg.close();
+  else if (tab === 3 && id("learn").back?.()) return true;
   else if (!id("zoomBar").hidden) {
     id("zoomBar").hidden = true;
     stamp = performance.now();
@@ -2192,6 +2186,7 @@ function saveProfiles(next, detail = extras) {
     return false;
   }
 }
+document.documentElement.classList.toggle("natural", isNatural());
 const data = read("current", null) || {};
 // 3.3 stored hints independently. Existing opponent games take priority.
 if (!data.mode && localStorage.getItem("suggest") === "yes")
@@ -2328,7 +2323,7 @@ function editPosition(scan = null) {
   };
   if (scan) {
     const train = document.createElement("button");
-    train.id = "learn";
+    train.id = "trainSet";
     train.className = "wide";
     train.textContent = "Default layout";
     id("scanActions").append(train);

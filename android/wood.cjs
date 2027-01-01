@@ -131,7 +131,7 @@ const { chromium } = require("playwright"),
     assert.equal(await p.locator("[data-s=c2] img").count(), 1);
     await p.click("#scanHub");
     await p.click("#scan");
-    await p.click("#learn");
+    await p.click("#trainSet");
     await p.click("#confirmLearn");
     await p.waitForSelector("#retryLearn");
     assert.equal(await p.evaluate(() => localStorage.getItem("set-v1")), null);

@@ -763,6 +763,30 @@ async function reports(admin, key) {
 function changes() {
   const versions = [
     [
+      "3.5",
+      [
+        "36 interactive lessons from first moves to endgames",
+        "Hints, saved progress and practice for difficult exercises",
+        "Natural notation in Analysis & indicators",
+        "Captured pieces and material balance on Board"
+      ],
+      [
+        "Analysis losing the selected move during fast navigation",
+        "Analysis controls falling below the screen on small phones",
+        "Move history jumping to the start when the display changes size",
+        "Edge noise delaying low-contrast pawn moves"
+      ],
+      [
+        "Full-width board with a move strip on phones",
+        "Short coaching cues with icons and highlighted squares",
+        "Reanalyze game starts a fresh engine search"
+      ],
+      [
+        "Arrowhead outlines and bright blue accents",
+        "Extra turn label beside the active player"
+      ]
+    ],
+    [
       "3.4",
       [
         "Standard, Suggest and Versus in New game and Settings",

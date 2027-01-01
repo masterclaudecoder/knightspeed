@@ -34,7 +34,7 @@ function arrow(from, to, paint, role, thin = false) {
     v +
     ") rotate(" +
     (a * 180) / Math.PI +
-    ')" fill="' +
+    ')" stroke="none" fill="' +
     paint +
     '" d="M-.06 0 L-.48 -.26 L-.48 .26 Z"/></g>'
   );
@@ -51,7 +51,7 @@ export function drawLine(grid, board, move, isBest, threats) {
     for (const hit of hits) {
       if (attacked.has(hit.to)) continue;
       attacked.add(hit.to);
-      arrows.push(arrow(hit.from, hit.to, "#ff6458", "attack", true));
+      arrows.push(arrow(hit.from, hit.to, "#d55743", "attack", true));
       if (arrows.length >= 3) break;
     }
   }
@@ -59,7 +59,7 @@ export function drawLine(grid, board, move, isBest, threats) {
     arrow(
       move.from,
       move.to,
-      isBest ? "#a8ea4a" : "#58c7ff",
+      isBest ? "#6eb034" : "#e1a032",
       isBest ? "best" : "played",
     ),
   );

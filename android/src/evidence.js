@@ -98,12 +98,20 @@ export function settledChanges(before, after, diff) {
         .map((s, i) => s.texture[k] - after[i].texture[k])
         .sort((a, b) => a - b)[32],
   );
+  const centerChange = (i) =>
+    Math.abs(before[i].texture[4] - after[i].texture[4] - offsets[0]) +
+    0.45 * Math.abs(before[i].texture[14] - after[i].texture[14] - offsets[1]);
+  // At low contrast, a tiny shift at a distant piece's rim can be as
+  // strong as an entire pawn move. Only suppress that noise if exactly
+  // two centres have independent evidence and the board is otherwise calm.
+  const weakPair =
+    Math.max(...diff) < 11 &&
+    diff.filter((d, i) => d >= 4 && centerChange(i) >= 6).length === 2;
   return diff.map((d, i) => {
-    if (d < 5 || d > 42) return d;
-    const center =
-      Math.abs(before[i].texture[4] - after[i].texture[4] - offsets[0]) +
-      0.45 *
-        Math.abs(before[i].texture[14] - after[i].texture[14] - offsets[1]);
+    if (d < 2.5 || d > 42) return d;
+    const center = centerChange(i);
+    if (weakPair && d < 7 && center < 1.5) return center;
+    if (d < 5) return d;
     return center < 5 && center < d * 0.26 ? Math.min(d, center + 2) : d;
   });
 }

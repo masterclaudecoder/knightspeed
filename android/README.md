@@ -1,4 +1,4 @@
-# Knightspeed 3.4
+# Knightspeed 3.5
 
 Android 8 or later with an up-to-date Android System WebView. The APK is signed with a local development key. No account or network is required. Games stay on the device unless you explicitly save a replay. Clearing app storage removes local copies.
 
@@ -6,11 +6,17 @@ This release uses the original Astra Android identity and signing key. Install K
 
 ## Standard, Suggest and Versus
 
-Open Settings and select Modes to change the current game without resetting the pieces or clocks. New game starts from the opening position. Standard is two-player chess without live suggestions. Suggest shows a best move for both colors. Use this for training with everyone’s consent. Versus guides you through the computer’s move in blue. Place its piece on the real board or tap its instruction on the digital Board with tracking stopped. The computer clock holds during placement. The guide checks the instructed move first. Switch back to Standard at any time.
+Open Settings and select Modes to change the current game without resetting the pieces or clocks. New game starts from the opening position. Standard is two-player chess without live suggestions. Suggest shows a best move for both colors. Use this for training with everyone’s consent. Versus guides you through the computer’s move with an arrow. Place its piece on the real board or tap its instruction on the digital Board with tracking stopped. The computer clock holds during placement. The guide checks the instructed move first. Switch back to Standard at any time.
 
 The opponent uses a separate offline Stockfish 19 Lite worker. Stockfish accepts native Elo targets from 1320 through 3190. The selector extends down to 0 using a heuristic that samples moves scored by Stockfish. The four quick choices below 400 are playful handicaps. Santa at 0 gives pieces away, Tourist at 100 likes king walks and edge squares, Magpie at 200 grabs captures and Showboat at 300 likes checks and queen moves. Lower levels put more weight on bad lines. Mix these tendencies with the optional styles. All moves remain legal. Custom styles and lower levels are approximate and have not been calibrated against rated players. No Elo limit removes the strength handicap and searches for up to 2.2 seconds. With custom styles the engine searches multiple candidate lines. Checks, forks and pins get priority under Tricks first. Worst move picks the lowest available score at limited depth. Random makes a weighted random choice. Worst and Random have no rating target.
 
+## Learn
+
+Learn offers 36 offline exercises in six chapters. Try piece movement, special moves, openings with both colors, tactical ideas, checkmates and endgames. Tap or drag a piece on the practice board. Ask for a hint to find the starting square, then ask again for the move. Practice revisits difficult exercises. Progress stays on this device. Lessons have their own positions and leave your current game and clocks intact.
+
 ## Analysis
+
+Open Settings and select Analysis & indicators to turn on Natural notation. Moves such as Nf3 then read as Knight to f3. Saved moves, engine input and exports keep standard notation. On Board the move list sits below the board on phones and beside it on wider displays. Tap a move for details or use Analysis to step through the game.
 
 Step through the game on the Analysis board. Select a move to see the suggested alternative, opponent threats and the continuation. Tap each move in the engine line to play it out. The coaching text explains detected tactical patterns and possible replies. A threat is a possibility and may be avoidable. The position and analysis change as Stockfish searches deeper.
 
@@ -44,7 +50,7 @@ Low-light boost starts on. It measures board brightness before tracking, reduces
 
 In Settings, open Sound & touch with four independent levels. Buttons, processing, move registration, move grades and haptics default on. Previously saved levels and mutes are kept. A short processing cue precedes registration. Each of the 12 grades has a separate sound from an edited Sound foley session. Scrolls and navigation are silent. Android system haptic preferences apply.
 
-Clocks count down only on the unobstructed Camera tab. Board, Analysis, History, menus and dialogs hold both clocks and suspend automatic move entry. A manually paused clock stays paused. A result freezes the clock and starts deeper analysis. Tap End game to save and review.
+Clocks count down only on the unobstructed Camera tab. Board, Analysis, History, Learn, menus and dialogs hold both clocks and suspend automatic move entry. A manually paused clock stays paused. A result freezes the clock and starts deeper analysis. Tap End game to save and review.
 
 Under Analysis & indicators, open Move indicators and choose Ski trails, Classic or Off. One to three stripes mark Good, Excellent and Best. Blue peaks mark Great and Brilliant. Yellow, orange and red diamonds show Inaccuracy, Mistake and Blunder. A crossed diamond marks a Miss. Book, Forced and Tricky come last. The legend in Analysis shows all 12 grades. Off hides live feedback. Grades remain available for review.
 
@@ -116,7 +122,7 @@ The detector looks for both checker intersections and long dark grid lines, fits
 
 Both Stockfish 19 editions are packaged offline as single-threaded WebAssembly workers from stockfish@19.0.2. Settings lets you switch between Lite and Standard. Lite is the default and uses a smaller evaluation network. Standard includes the full network and requires more memory and startup time. Only one engine runs at a time. Changing editions clears cached evaluations and restarts any active deep review. Saved grades retain their original edition until reviewed again. Settings offers live depths 6, 8, 10 and 12 and review depths 14, 16 and 18. The defaults are 10 and 14. Higher depths can take longer and use more battery.
 
-A finished game starts a deeper review automatically. Open Analysis to see progress or stop it. To review a saved game, open History, select the game and tap Review at depth. Opening Analysis holds both clocks and pauses automatic move entry. Results replace the earlier grades as each move completes. A later review skips moves already analyzed with this engine at the requested depth or deeper. Tap a move for its engine and search depth. The depth is the requested search target. Forced mates can resolve sooner.
+A finished game starts a deeper review automatically. Open Analysis to see progress or stop it. To review a saved game, open History, select the game and tap Reanalyze game. Opening Analysis holds both clocks and pauses automatic move entry. Results replace the earlier grades as each move completes. Automatic review reuses completed evaluations. Reanalyze game starts a fresh search. Tap a move for its engine and search depth. The depth is the requested search target. Forced mates can resolve sooner.
 
 The 12 indicators use local rules. For live play, Stockfish first compares two lines three plies below the selected depth, then searches one line at the requested depth. The preliminary gap is used only if the two searches agree on the best move. This can change recommendations and grades. Review compares both lines at full depth. Sacrifices, tactical motifs and missed advantages are estimated. Book covers a small built-in opening repertoire. Tap a category in Analysis for its definition and moves. Grades can differ from other services. Tactics include geometric forks, checks, captures and special moves. Open Insights & tactics for each side’s patterns and tap a move for details. The explanations use the engine's preferred move and reply.
 

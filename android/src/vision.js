@@ -1,3 +1,4 @@
+import { moveText } from "./notation";
 import { normalize, resetLight, lamp, canLight } from "./lighting";
 import { diagnose } from "./diagnosis";
 import { frameLog, trace } from "./log";
@@ -324,7 +325,7 @@ function overlay(h) {
       s.charCodeAt(0) - 97,
       8 - Number(s[1]),
     ]);
-    const tint = guide ? "#51caff" : ui.tint();
+    const tint = guide ? "#ecc05c" : ui.tint();
     ctx.save();
     ctx.strokeStyle = tint;
     ctx.lineWidth = 1.65;
@@ -364,8 +365,7 @@ function overlay(h) {
     ctx.rotate(Math.atan2(dy, dx));
     ctx.lineCap = "round";
     ctx.fillStyle = tint;
-    ctx.shadowColor = "#191c18b0";
-    ctx.shadowBlur = 3;
+    ctx.shadowBlur = 0;
     ctx.beginPath();
     ctx.arc(
       bend ? 0 : head * 0.45,
@@ -1298,9 +1298,9 @@ function frame() {
       candidate = "";
       weakFrames = 0;
       ui.warn("Wrong piece or square", {
-        detail: "Restore the position and play the blue move.",
+        detail: "Restore the position and follow the gold arrow.",
       });
-      report("Follow blue move");
+      report("Follow gold arrow");
       return;
     }
   } else if (ui.againstBot?.()) pair = undefined;
@@ -1370,7 +1370,7 @@ function frame() {
     performance.now() - voteStart <
       (ui.mode() === "steady" ? 280 : clean ? 58 : 110)
   ) {
-    report("Checking " + match.san);
+    report("Checking " + moveText(match, true));
     ctx.save();
     ctx.strokeStyle = "#ffbf48";
     ctx.lineWidth = 3;

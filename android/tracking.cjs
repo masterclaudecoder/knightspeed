@@ -186,3 +186,25 @@ console.log("Reframing, castling and forced move safeguards passed");
     "Queen and pawn competing sources, faint departure and unchanged origin passed",
   );
 }
+// A moving rim should not veto two faint but steady centres. A third
+// actual centre change must still prevent acceptance.
+{
+  const before = Array.from({ length: 64 }, () => ({
+    texture: Array(20).fill(0),
+  }));
+  const after = structuredClone(before);
+  after[55].texture[4] = -11;
+  after[39].texture[4] = 11;
+  const noise = cells({ 39: 5.8, 55: 4.6, 56: 4.9, 58: 3.3 });
+  const changes = () => lib.settledChanges(before, after, noise);
+  assert.equal(changes()[56], 0);
+  assert.equal(
+    lib.faintPair(changes(), cells({ 39: 8, 55: 8, 56: 9, 58: 4 }), () => moves)
+      ?.san,
+    "h4",
+  );
+  after[56].texture[4] = 8;
+  assert.deepEqual(changes(), noise);
+  after[55].texture[4] = after[56].texture[4] = 0;
+  assert.deepEqual(changes(), noise);
+}

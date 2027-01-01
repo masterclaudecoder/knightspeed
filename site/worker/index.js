@@ -88,7 +88,7 @@ async function mcp(r, e) {
   if (v.method === "initialize")
     return rpc({
       protocolVersion: v.params.protocolVersion,
-      serverInfo: { name: "Knightspeed", version: "3.4" },
+      serverInfo: { name: "Knightspeed", version: "3.5" },
       capabilities: { tools: {} },
     });
   if (v.method === "tools/list")
@@ -205,7 +205,7 @@ async function publish(r, e) {
       count === Math.ceil(size / partSize) &&
       count <= 64 &&
       count > 0 &&
-      version === "3.4",
+      version === "3.5",
   );
   const latest = fileKey(kind);
   const current = await b.head(latest);
