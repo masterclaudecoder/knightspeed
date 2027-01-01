@@ -1,6 +1,13 @@
 import { request, configure, stopBot } from "./opponent";
 import { previewGrade } from "./sound";
-import { Bot, Lightbulb, UserRound, SlidersHorizontal } from "lucide";
+import {
+  Bot,
+  Lightbulb,
+  UserRound,
+  SlidersHorizontal,
+  UsersRound,
+  Gamepad2,
+} from "lucide";
 import { capture, cloudPanel } from "./cloud";
 import { enter, switchPage as transition } from "./motion";
 import { gameList } from "./history";
@@ -143,11 +150,14 @@ let minutes = read("minutes", 10),
 let opponent = null,
   guideMove = null,
   thinking = "",
-  suggest = localStorage.getItem("suggest") === "yes";
+  mode = "standard";
 const computer = () => opponent && game.turn() === opponent.color && !result();
 function guidePlayer() {
   const fen = game.fen();
-  const key = !result() && (computer() || suggest) ? fen + " " + edition : "";
+  const key =
+    !result() && (computer() || mode === "suggest")
+      ? mode + " " + fen + " " + edition
+      : "";
   if (thinking !== key) {
     stopBot();
     guideMove = null;
@@ -231,14 +241,27 @@ const initial = () => ({ w: minutes * 60000, b: minutes * 60000 });
 function save() {
   localStorage.setItem(
     "current",
-    JSON.stringify({ rows, times, minutes, inc, paused, startFen, opponent }),
+    JSON.stringify({
+      rows,
+      times,
+      minutes,
+      inc,
+      paused,
+      startFen,
+      opponent,
+      mode,
+    }),
   );
 }
-function load(data) {
+function applyMode(next, bot = null) {
   stopBot();
   thinking = "";
   guideMove = null;
-  opponent = data?.opponent || null;
+  opponent = bot;
+  mode = bot ? "versus" : next === "suggest" ? "suggest" : "standard";
+}
+function load(data) {
+  applyMode(data?.mode, data?.opponent);
   invalidate();
   slide = null;
   closeFeed();
@@ -1474,6 +1497,8 @@ function archive(finished = false) {
   if (!rows.length && !result() && !finished) return;
   archives.unshift({
     startFen,
+    mode,
+    opponent,
     rows,
     times,
     minutes,
@@ -1489,38 +1514,81 @@ function archive(finished = false) {
   archives = archives.filter((a) => a.archived || ++recent <= 50);
   localStorage.setItem("archives", JSON.stringify(archives));
 }
-function setupBot() {
-  configure(modal, (opts) => {
-    const reopen = vision.active();
-    archive();
-    dlg.close();
-    load({ opponent: opts });
-    if (reopen) openFeed();
-  });
-}
-function newGame() {
-  modal(
-    "New game",
-    "<p>" +
-      profileState() +
-      (rows.length ? ". Current game goes to History." : ".") +
-      '</p><button class="primary">' +
-      icon(LayoutGrid, 19) +
-      'Starting position</button><button id="newBot" class="wide">' +
-      icon(Bot, 18) +
-      'Play opponent</button><button class="wide" id="newScan">' +
-      icon(ScanLine, 19) +
-      "Scan current board</button>",
+const modes = [
+  ["standard", "Standard", UsersRound, "Two players without hints"],
+  ["suggest", "Suggest", Lightbulb, "Best moves for both sides"],
+  ["versus", "Versus", Bot, "Play against the computer"],
+];
+function modeCards(fresh) {
+  return (
+    '<div class="modeCards">' +
+    modes
+      .map(([key, title, glyph, caption]) => {
+        const active = !fresh && key === mode;
+        return (
+          '<button class="wide modeCard' +
+          (fresh && key === "standard" ? " primary" : "") +
+          '" data-mode="' +
+          key +
+          '"' +
+          (!fresh ? ' aria-pressed="' + active + '"' : "") +
+          ">" +
+          icon(glyph, 23) +
+          "<span><b>" +
+          title +
+          "</b><small>" +
+          caption +
+          "</small></span>" +
+          icon(active ? CircleCheck : ChevronRight, 18) +
+          "</button>"
+        );
+      })
+      .join("") +
+    "</div>"
   );
-  dlg.querySelector(".primary").onclick = () => {
+}
+function changeMode(next, fresh, bot) {
+  if (fresh) {
     const reopen = vision.active();
     tick();
     archive();
     dlg.close();
-    load();
+    load({ mode: next, opponent: bot });
     if (reopen) openFeed();
-  };
-  id("newBot").onclick = setupBot;
+  } else {
+    applyMode(next, bot);
+    selected = null;
+    save();
+    dlg.close();
+    render();
+  }
+}
+function bindModes(fresh) {
+  for (const button of dlg.querySelectorAll("[data-mode]")) {
+    const next = button.dataset.mode;
+    button.onclick = () => {
+      if (next !== "versus") return changeMode(next, fresh);
+      const keep = !fresh && !result();
+      configure(
+        modal,
+        (opts) => changeMode(next, !keep, opts),
+        keep && !!(rows.length || startFen),
+      );
+    };
+  }
+}
+function newGame() {
+  modal(
+    "New game",
+    modeCards(true) +
+      '<button class="wide" id="newScan">' +
+      icon(ScanLine, 19) +
+      'Scan current board</button><small class="modeHint">' +
+      profileState() +
+      (rows.length ? ". Current game goes to History." : ".") +
+      "</small>",
+  );
+  bindModes(true);
   id("newScan").onclick = () => {
     if (running) pause();
     dlg.close();
@@ -1682,7 +1750,7 @@ function settingsTabs(top) {
   tabs.className = "settingsTabs";
   tabs.innerHTML = [
     ["Game", SlidersHorizontal],
-    ["Opponent", Bot],
+    ["Modes", Gamepad2],
     ["Account", UserRound],
   ]
     .map(([t, g]) => "<button>" + icon(g, 17) + t + "</button>")
@@ -1693,18 +1761,14 @@ function settingsTabs(top) {
   gamePage.append(...[...dlg.children].slice(1));
   account.append(gamePage.querySelector("#cloudPanel"));
   bot.innerHTML =
-    '<button class="primary wide" id="vs">' +
-    icon(Bot, 20) +
-    'Play opponent</button><small>Choose Elo and mix playing styles. Move both sides on your board.</small><label>Suggest best moves<input type="checkbox" id="hintMode"></label><small>Training only. Shows a move for the side to play.</small>';
+    modeCards(false) +
+    '<small class="modeHint">' +
+    (result()
+      ? "Versus starts a new game."
+      : "Switch modes without resetting the board.") +
+    "</small>";
   dlg.append(tabs, gamePage, bot, account);
-  id("hintMode").checked = suggest;
-  id("hintMode").onchange = (e) => {
-    suggest = e.target.checked;
-    localStorage.setItem("suggest", suggest ? "yes" : "no");
-    thinking = "";
-    render();
-  };
-  id("vs").onclick = setupBot;
+  bindModes(false);
   const pages = [gamePage, bot, account];
   function select(i) {
     pages.forEach((p, j) => {
@@ -1794,7 +1858,7 @@ id("time").onclick = () => {
     localStorage.setItem("minutes", m);
     localStorage.setItem("inc", i);
     dlg.close();
-    load({ opponent });
+    load({ mode, opponent });
   };
 };
 function review() {
@@ -2128,8 +2192,12 @@ function saveProfiles(next, detail = extras) {
     return false;
   }
 }
-const data = read("current", null);
-if (data?.rows.length) data.paused = true;
+const data = read("current", null) || {};
+// 3.3 stored hints independently. Existing opponent games take priority.
+if (!data.mode && localStorage.getItem("suggest") === "yes")
+  data.mode = "suggest";
+localStorage.removeItem("suggest");
+if (data?.rows?.length) data.paused = true;
 load(data);
 
 id("sweep").onclick = setupSweep({
@@ -2153,7 +2221,7 @@ function checkSet(views, details, angles) {
       if (!saveProfiles(next, detail)) return false;
       if (useDefault && (rows.length || game.fen() !== new Chess().fen())) {
         archive();
-        load();
+        load({ mode, opponent });
         openFeed();
       }
       toast(useDefault ? "Default layout selected" : "Samples saved");
@@ -2409,7 +2477,7 @@ function editPosition(scan = null) {
     }
     archive();
     dlg.close();
-    load({ startFen: fen });
+    load({ mode, opponent, startFen: fen });
     reportScan?.(labels(game.board()));
     if (scan) openFeed();
     toast("Position saved");

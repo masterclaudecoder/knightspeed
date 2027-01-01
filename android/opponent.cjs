@@ -37,6 +37,58 @@ assert.equal(
   choose(tricky.fen(), { ...opts, policy: "tricky" }, null, new Map()).san,
   "Nd5",
 );
+// Tie the engine scores and the noise to isolate the four preferences.
+for (const [level, pawnRank, expected] of [
+  [0, "2p5", "d1d4"],
+  [100, "2p5", "g1h1"],
+  [200, "3p4", "d1d5"],
+  [300, "2p5", "d1d8"],
+]) {
+  const fen = "6k1/8/8/" + pawnRank + "/8/8/8/3Q2K1 w - - 0 1";
+  const scores = new Map([
+    ["d1d2", 0],
+    [expected, 0],
+  ]);
+  const picked = choose(
+    fen,
+    { ...opts, policy: "normal", elo: level },
+    null,
+    scores,
+    () => 0.5,
+  );
+  assert.equal(picked.lan, expected);
+}
+// Evaluate a forced choice with the same two lines at each strength.
+{
+  const choices = b.moves({ verbose: true });
+  const scores = new Map([
+    [choices[0].lan, -400],
+    [choices[1].lan, 30],
+  ]);
+  const mistakes = [];
+  for (const elo of [0, 100, 200, 300]) {
+    let n = 0,
+      seed = 421;
+    const rand = () =>
+      (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    const end = new Chess("7k/8/6K1/8/8/8/P7/8 b - - 0 1");
+    assert.equal(
+      choose(end.fen(), { ...opts, policy: "normal", elo }, null, new Map())
+        .lan,
+      "h8g8",
+    );
+    for (let i = 0; i < 60; i++) {
+      if (
+        choose(b.fen(), { ...opts, policy: "normal", elo }, null, scores, rand)
+          .lan === choices[0].lan
+      )
+        n++;
+    }
+    mistakes.push(n);
+  }
+  console.log("Fun levels, lower-scored move picks in 60 trials", mistakes);
+  assert(mistakes.every((x, i) => !i || mistakes[i - 1] > x));
+}
 (async () => {
   const browser = await chromium.launch({
     executablePath: "/usr/bin/chromium",
@@ -55,8 +107,16 @@ assert.equal(
       await click(".settingsTabs button:nth-child(2)");
     };
     await settings();
-    await click("#hintMode");
-    await click("#close");
+    assert.deepEqual(await p.locator(".modeCard b").allTextContents(), [
+      "Standard",
+      "Suggest",
+      "Versus",
+    ]);
+    assert.equal(
+      await p.locator(".modeCard[aria-pressed=true]").getAttribute("data-mode"),
+      "standard",
+    );
+    await click("[data-mode=suggest]");
     await p.waitForSelector("#guide .mini");
     assert.match(await p.innerText("#guide"), /Best for White/);
     await click("nav button:nth-child(2)");
@@ -65,12 +125,43 @@ assert.equal(
     await p.waitForSelector("#guide .mini");
     assert.match(await p.innerText("#guide"), /Best for Black/);
     await settings();
-    await click("#hintMode");
-    await click("#vs");
+    const elapsed = (await current()).times;
+    await click("[data-mode=versus]");
+    assert.equal(await p.textContent("#startBot"), "Continue game");
+    for (const level of [0, 100, 200, 300]) {
+      await click("[data-level='" + level + "']");
+      assert.equal(await p.inputValue("#elo"), String(level));
+      assert.equal(await p.textContent("#levelLabel"), "Fun Elo");
+    }
+    await click("[data-level='0']");
+    await click("#startBot");
+    await p.waitForSelector("#guide .mini");
+    assert.match(await p.innerText("#guide"), /Play for Black/);
+    assert.equal((await current()).opponent.elo, 0);
+    assert.deepEqual((await current()).times, elapsed);
+    assert.equal((await current()).rows[0].lan, "e2e4");
+    await click("#guide");
+    assert.equal((await current()).rows.length, 2);
+    assert(await p.isHidden("#guide"));
+    await p.reload();
+    assert.equal((await current()).mode, "versus");
+    assert(await p.isHidden("#guide"));
+    await settings();
+    await click("[data-mode=standard]");
+    assert.equal((await current()).opponent, null);
+    assert.equal((await current()).mode, "standard");
+    assert.equal((await current()).rows.length, 2);
+    assert(await p.isHidden("#guide"));
+    await click("#settings");
+    await click("#new");
+    await click("[data-mode=versus]");
     assert.equal(await p.locator("[data-trait]").count(), 20);
     await p.selectOption("#human", "w");
     await p.selectOption("#policy", "worst");
     assert(await p.isDisabled("#elo"));
+    await click("[data-level='100']");
+    assert.equal(await p.inputValue("#policy"), "normal");
+    await p.selectOption("#policy", "worst");
     await click("#startBot");
     await click("nav button:nth-child(2)");
     await p.waitForSelector("#guide .mini");

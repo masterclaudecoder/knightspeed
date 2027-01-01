@@ -1,14 +1,14 @@
-# Knightspeed 3.3
+# Knightspeed 3.4
 
 Android 8 or later with an up-to-date Android System WebView. The APK is signed with a local development key. No account or network is required. Games stay on the device unless you explicitly save a replay. Clearing app storage removes local copies.
 
 This release uses the original Astra Android identity and signing key. Install Knightspeed.apk as an update. Android may override the portrait request on a large display or in multi-window mode. The layout also adapts to these window sizes.
 
-## Play opponent and Suggest
+## Standard, Suggest and Versus
 
-Open Settings and select Opponent. Switch on Suggest best moves for optional live hints for both colors. Use this for training with everyone’s consent. Play opponent starts a new game and guides you through the computer’s move in blue. Place its piece on the real board or tap its instruction on the digital Board with tracking stopped. The computer clock holds during placement. The guide checks the instructed move first. To return to two players, start a regular game.
+Open Settings and select Modes to change the current game without resetting the pieces or clocks. New game starts from the opening position. Standard is two-player chess without live suggestions. Suggest shows a best move for both colors. Use this for training with everyone’s consent. Versus guides you through the computer’s move in blue. Place its piece on the real board or tap its instruction on the digital Board with tracking stopped. The computer clock holds during placement. The guide checks the instructed move first. Switch back to Standard at any time.
 
-The opponent uses a separate offline Stockfish 19 Lite worker. Stockfish accepts native Elo targets from 1320 through 3190. The selector extends down to 400 using a heuristic that samples moves scored by Stockfish. Custom styles and lower levels are approximate and have not been calibrated against rated players. No Elo limit removes the strength handicap and searches for up to 2.2 seconds. With custom styles the engine searches multiple candidate lines. Checks, forks and pins get priority under Tricks first. Worst move picks the lowest available score at limited depth. Random makes a weighted random choice. Worst and Random have no rating target.
+The opponent uses a separate offline Stockfish 19 Lite worker. Stockfish accepts native Elo targets from 1320 through 3190. The selector extends down to 0 using a heuristic that samples moves scored by Stockfish. The four quick choices below 400 are playful handicaps. Santa at 0 gives pieces away, Tourist at 100 likes king walks and edge squares, Magpie at 200 grabs captures and Showboat at 300 likes checks and queen moves. Lower levels put more weight on bad lines. Mix these tendencies with the optional styles. All moves remain legal. Custom styles and lower levels are approximate and have not been calibrated against rated players. No Elo limit removes the strength handicap and searches for up to 2.2 seconds. With custom styles the engine searches multiple candidate lines. Checks, forks and pins get priority under Tricks first. Worst move picks the lowest available score at limited depth. Random makes a weighted random choice. Worst and Random have no rating target.
 
 ## Analysis
 

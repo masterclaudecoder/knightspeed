@@ -33,7 +33,14 @@ const groups = [
     ["avoid", "Avoid checks"],
   ],
 ];
-export function configure(modal, start) {
+// These are playful handicaps, not rating predictions.
+const rookies = [
+  { name: "Santa", hint: "leaves presents for you to capture." },
+  { name: "Tourist", hint: "walks the king and plays the edges." },
+  { name: "Magpie", hint: "grabs pieces and forgets to defend." },
+  { name: "Showboat", hint: "chases checks and queen moves." },
+];
+export function configure(modal, start, resume = false) {
   const opt = JSON.parse(localStorage.getItem("opponent") || "null") || {
     color: "b",
     elo: 1500,
@@ -42,8 +49,21 @@ export function configure(modal, start) {
     weight: 2,
   };
   modal(
-    "Play an opponent",
-    '<div id="botOptions"><label>You play<select id="human"><option value="b">White</option><option value="w">Black</option><option value="random">Random</option></select></label><label>Target Elo<output id="eloValue"></output></label><input id="elo" type="range" min="400" max="3190" step="10"><label>Move choice<select id="policy"><option value="normal">Rated strength</option><option value="open">No Elo limit</option><option value="tricky">Tricks first</option><option value="worst">Worst move</option><option value="random">Random</option></select></label><small id="botNote"></small><label>Style influence<select id="weight"><option value="1">Light</option><option value="2">Strong</option><option value="4">Extreme</option></select></label>' +
+    "Versus",
+    '<div id="botOptions"><label>You play<select id="human"><option value="b">White</option><option value="w">Black</option><option value="random">Random</option></select></label><label for="elo"><span id="levelLabel">Target Elo</span><output id="eloValue" for="elo"></output></label><input id="elo" type="range" min="0" max="3190" step="10"><div class="rookies" role="group" aria-label="Fun levels">' +
+      rookies
+        .map(
+          ({ name }, i) =>
+            '<button data-level="' +
+            i * 100 +
+            '"><b>' +
+            i * 100 +
+            "</b><small>" +
+            name +
+            "</small></button>",
+        )
+        .join("") +
+      '</div><label>Move choice<select id="policy"><option value="normal">By level</option><option value="open">No Elo limit</option><option value="tricky">Tricks first</option><option value="worst">Worst move</option><option value="random">Random</option></select></label><small id="botNote"></small><label>Style influence<select id="weight"><option value="1">Light</option><option value="2">Strong</option><option value="4">Extreme</option></select></label>' +
       groups
         .map(
           ([title, ...opts]) =>
@@ -65,7 +85,9 @@ export function configure(modal, start) {
             "</div></details>",
         )
         .join("") +
-      '</div><div class="actionRow"><button id="clearTraits">Reset style</button><button class="primary" id="startBot">Start game</button></div>',
+      '</div><div class="actionRow"><button id="clearTraits">Reset style</button><button class="primary" id="startBot">' +
+      (resume ? "Continue game" : "Start game") +
+      "</button></div>",
   );
   const at = (id) => document.getElementById(id);
   for (const [id, k] of [
@@ -76,6 +98,15 @@ export function configure(modal, start) {
   ])
     at(id).value = opt[k];
   const buttons = [...at("botOptions").querySelectorAll("[data-trait]")];
+  const levels = [...at("botOptions").querySelectorAll("[data-level]")];
+  levels.forEach(
+    (b) =>
+      (b.onclick = () => {
+        if (at("elo").disabled) at("policy").value = "normal";
+        at("elo").value = b.dataset.level;
+        update();
+      }),
+  );
   function update() {
     const policy = at("policy").value,
       elo = Number(at("elo").value);
@@ -87,10 +118,19 @@ export function configure(modal, start) {
         d.querySelectorAll('[aria-pressed="true"]').length || "";
     at("elo").disabled = ["random", "worst", "open"].includes(policy);
     at("eloValue").textContent = at("elo").disabled ? "Off" : elo;
+    const fun = !at("elo").disabled && elo < 400;
+    const tier = Math.floor(elo / 100);
+    at("levelLabel").textContent = fun ? "Fun Elo" : "Target Elo";
+    levels.forEach((b) =>
+      b.setAttribute("aria-pressed", fun && +b.dataset.level === elo),
+    );
     at("weight").disabled = policy === "worst" || !opt.traits.length;
     buttons.forEach((b) => (b.disabled = policy === "worst"));
-    at("botNote").textContent =
-      policy === "open"
+    at("botNote").textContent = fun
+      ? rookies[tier].name +
+        " " +
+        (policy === "tricky" ? "looks for tricks first." : rookies[tier].hint)
+      : policy === "open"
         ? "No strength handicap. Search depth depends on time and style."
         : policy === "worst"
           ? "Lowest engine score at limited depth. Style is off."
@@ -224,6 +264,7 @@ function profile(m, opts, last, prevRisk) {
     ),
   };
   return {
+    gift: Math.max(0, risk - prevRisk),
     trick: check || fork || pin,
     style: opts.traits.reduce((n, k) => n + (score[k] || 0), 0) * opts.weight,
   };
@@ -231,19 +272,46 @@ function profile(m, opts, last, prevRisk) {
 export function choose(fen, opts, last, scores, random = Math.random) {
   const b = new Chess(fen),
     risk = danger(b, b.turn());
-  let pool = b
-    .moves({ verbose: true })
-    .map((m) => ({
-      m,
-      cp: scores.get(m.lan),
-      ...profile(m, opts, last, risk),
-    }));
+  let pool = b.moves({ verbose: true }).map((m) => ({
+    m,
+    cp: scores.get(m.lan),
+    ...profile(m, opts, last, risk),
+  }));
   if (opts.policy === "worst")
     return pool
       .filter((p) => Number.isFinite(p.cp))
       .sort((a, b) => a.cp - b.cp)[0]?.m;
   if (opts.policy === "tricky" && pool.some((p) => p.trick))
     pool = pool.filter((p) => p.trick);
+  // At 400 the usual noisy evaluation takes over. Below it, gradually
+  // favor lower-ranked lines and recognisable beginner habits. Keep the
+  // player's style choices and restrict both policies to legal candidates.
+  if (opts.elo < 400 && ["normal", "tricky"].includes(opts.policy)) {
+    const fraction = opts.elo / 400;
+    const tier = Math.floor(opts.elo / 100);
+    const evaluated = pool.filter((p) => Number.isFinite(p.cp));
+    if (evaluated.length) pool = evaluated;
+    const top = Math.max(...pool.map((p) => p.cp ?? 0));
+    for (const p of pool) {
+      const m = p.m;
+      const loss = Math.min(1200, top - (p.cp ?? 0));
+      const habit = [
+        Math.min(p.gift, 9) * 0.43,
+        (m.piece === "k" ? 2.5 : 0) +
+          (/^[ah]/.test(m.to) ? 1.35 : 0) +
+          (m.from === last ? 1 : 0),
+        m.captured ? 2.5 : 0,
+        (m.piece === "q" ? 1.5 : 0) + (/[#+]$/.test(m.san) ? 2 : 0),
+      ][tier];
+      const noise = -Math.log(-Math.log(Math.max(0.000001, random())));
+      p.rank =
+        noise +
+        p.style * 0.42 +
+        (1 - fraction) * (habit + loss / 235) -
+        (fraction * loss) / 530;
+    }
+    return pool.sort((a, b) => b.rank - a.rank)[0].m;
+  }
   const chaos =
     opts.policy === "open"
       ? 0

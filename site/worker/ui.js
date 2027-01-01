@@ -763,6 +763,17 @@ async function reports(admin, key) {
 function changes() {
   const versions = [
     [
+      "3.4",
+      [
+        "Standard, Suggest and Versus in New game and Settings",
+        "Four fun opponents at 0, 100, 200 and 300 Elo",
+        "Switch modes midgame while keeping the position and clocks",
+      ],
+      ["Live hints carrying over into Versus"],
+      ["Opponent strength now starts at 0 with playful levels below 400"],
+      ["Separate best move toggle"],
+    ],
+    [
       "3.3",
       [
         "Play an opponent with adjustable strength and playing styles",

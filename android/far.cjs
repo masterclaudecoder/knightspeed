@@ -98,7 +98,7 @@ const { chromium } = require("playwright"),
     if (bot) {
       await p.click("#settings");
       await p.click(".settingsTabs button:nth-child(2)");
-      await p.click("#vs");
+      await p.click("[data-mode=versus]");
       await p.click("#startBot");
     }
     await p.click("#camera");
