@@ -1,0 +1,29 @@
+name: Attach signed Knightspeed 3.6 files
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/release-3.6.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Fetch and verify the signed APK and corresponding source
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://knightspeed.carefulwasp1.chatgpt.site
+          curl --retry 2 -fsS "$base/download/single" -o Knightspeed-3.6.apk
+          curl --retry 2 -fsS "$base/source" -o Knightspeed-3.6-source.zip
+          cat > Knightspeed-3.6-SHA256.txt <<'EOF'
+          cf2f1762fba3f41023ee19c0b5cdc3ab5b707b3d4c7e15dd77ea7ebbb1d8398e  Knightspeed-3.6.apk
+          e2ccae836cfa33d6e3d68b64c0454e362c20e46547c9b6123f8b4a2859d3f5db  Knightspeed-3.6-source.zip
+          EOF
+          sha256sum --strict -c Knightspeed-3.6-SHA256.txt
+      - name: Publish verified binaries to the existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v3.6 Knightspeed-3.6.apk Knightspeed-3.6-source.zip Knightspeed-3.6-SHA256.txt --repo "$GITHUB_REPOSITORY"
