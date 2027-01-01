@@ -10,6 +10,8 @@ Follow a game with your camera, play a Stockfish opponent or practice on a digit
   <img src="screenshots/Knightspeed-Italian.png" width="31%" alt="Learning the Italian Game one move at a time">
 </p>
 
+[Listen to check followed by checkmate](https://raw.githubusercontent.com/masterclaudecoder/knightspeed/main/previews/king-alerts.wav) at the default volume. Adjust both alerts together in Settings under Sound & touch.
+
 ## Suggest and review
 
 Tap Modes beside the clock to choose Standard, Suggest or Versus. In Suggest, choose the Stockfish engine, depth and whose moves get hints. Turn on spoken guidance for the moves you play, suggested moves or their purpose.
@@ -30,7 +32,7 @@ Compare a move from your game with the solution while the board stays in place. 
 
 ## Project
 
-The Android app is in android/ (0b118f1), and the Sites Worker is in site/ (fb88229). Each folder has its own setup instructions. Application signing keys, passwords, production data and site secrets are excluded.
+The Android app is in android/ (0b118f1), and the Sites Worker is in site/ (9a58636). Each folder has its own setup instructions. Application signing keys, passwords, production data and site secrets are excluded.
 
 The live site is https://knightspeed.carefulwasp1.chatgpt.site. The install buttons prefer the matching GitHub release when it is public. Sites also hosts a copy of the current Android release and corresponding source.
 
