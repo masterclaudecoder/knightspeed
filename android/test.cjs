@@ -151,6 +151,7 @@ const { chromium } = require("playwright"),
       { timeout: 45000 },
     );
     await p.click('[data-row="0"]');
+    await p.click(".engineDetails summary");
     assert.match(
       await p.innerText("dialog"),
       /Stockfish 19 Standard, depth 14/,

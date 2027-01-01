@@ -84,20 +84,20 @@ public class Main extends Activity implements SensorEventListener {
    });
   }
   @JavascriptInterface public void post(int id,String action,String data){
-   if(data==null||data.length()>100000||action==null||!action.matches("pair|privacy|report|game|unlink"))return;
+   if(data==null||data.length()>100000||action==null||!action.matches("pair|guest|native-login|native-register|privacy|report|game|unlink"))return;
    network.execute(()->{
-    final boolean pair="pair".equals(action);
+    final boolean auth=action.startsWith("native-"), pair=auth||"pair".equals(action), open=pair||action.equals("guest");
     String message="Connection failed";
     javax.net.ssl.HttpsURLConnection c=null;
     try{
      String token=prefs.getString("device",null);
-     if(!pair&&token==null)throw new java.io.IOException();
+     if(!open&&token==null)throw new java.io.IOException();
      if("unlink".equals(action))prefs.edit().clear().commit();
-     c=(javax.net.ssl.HttpsURLConnection)new java.net.URL(SITE+(pair?"/api/pair":"/api/device/"+action)).openConnection();
+     c=(javax.net.ssl.HttpsURLConnection)new java.net.URL(SITE+(open?"/api/"+action:"/api/device/"+action)).openConnection();
      c.setConnectTimeout(10000);c.setReadTimeout(15000);c.setInstanceFollowRedirects(false);
      c.setRequestMethod("POST");c.setDoOutput(true);c.setUseCaches(false);
      c.setRequestProperty("Content-Type","application/json");
-     if(!pair)c.setRequestProperty("X-Knight-Device",token);
+     if(!open)c.setRequestProperty("X-Knight-Device",token);
      byte[] payload=data.getBytes("UTF-8");
      c.setFixedLengthStreamingMode(payload.length);
      try(java.io.OutputStream out=c.getOutputStream()){out.write(payload);}
@@ -116,10 +116,11 @@ public class Main extends Activity implements SensorEventListener {
        message="";
       }
      }else if(code==401){
-      if(!pair)prefs.edit().clear().commit();
-      message=pair?"Check the code or request a new one":"Pair your phone again";
+      if(!open)prefs.edit().clear().commit();
+      message=auth?"Check your username and password":pair?"Check the code or request a new one":"Pair your phone again";
      }else if(code==403)message="Sharing disabled";
-     else if(code==429)message="Daily report limit";
+     else if(code==409)message="Username unavailable";
+     else if(code==429)message="Too many requests. Try later";
      else message="Could not save";
     }catch(Exception err){ /* No offline queue for camera data. */ }
     finally{if(c!=null)c.disconnect();}

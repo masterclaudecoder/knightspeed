@@ -146,3 +146,43 @@ console.log("Reframing, castling and forced move safeguards passed");
   assert.equal(projected(depth), undefined);
   console.log("Projection requires a unique transfer in the camera direction");
 }
+// Qf3, Nf3 and f3 share a destination. A shadow changes f2 more than
+// the queen's source, but only d1 returned to bare board.
+{
+  const game = new Chess();
+  game.move("e4");
+  game.move("e5");
+  const moves = game.moves({ verbose: true }),
+    board = game.board().flat();
+  const sample = (t) =>
+    Object.assign(Array(69).fill(t), { texture: Array(20).fill(t) });
+  const frame = () => board.map((p) => sample(p ? 155 : 197));
+  const before = frame(),
+    after = frame(),
+    diff = Array(64).fill(0);
+  before[59] = sample(174);
+  after[59] = sample(197);
+  after[45] = sample(174);
+  after[53] = sample(140);
+  diff[53] = 22;
+  diff[59] = diff[45] = 13;
+  const pawn = moves.find((m) => m.lan === "f2f3");
+  assert.equal(
+    lib.resolveOrigin(pawn, moves, board, before, after, diff, diff).lan,
+    "d1f3",
+  );
+  before[59] = sample(190);
+  after[45] = sample(190);
+  after[53] = before[53];
+  diff[53] = 0;
+  diff[59] = diff[45] = 7;
+  assert.equal(
+    lib.resolveOrigin(null, moves, board, before, after, diff, diff).lan,
+    "d1f3",
+  );
+  after[59] = before[59];
+  assert(!lib.resolveOrigin(null, moves, board, before, after, diff, diff));
+  console.log(
+    "Queen and pawn competing sources, faint departure and unchanged origin passed",
+  );
+}

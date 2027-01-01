@@ -80,7 +80,27 @@ export async function saveCorrection(e, device, data) {
     owner,
     now - day,
   ).first();
-  requireThat(count.n < 100, 429, "Daily report limit");
+  requireThat(
+    count.n < (owner === "guest" ? 1000 : 100),
+    429,
+    "Daily report limit",
+  );
+  if (owner === "guest") {
+    requireThat(!photo && !data.photoConsent, 403);
+    await query(
+      e,
+      "INSERT INTO corrections (id,owner,created,kind,mode,version,prior,corrected,image,expires) VALUES(?,?,?,?,?,?,?,?,NULL,NULL)",
+      id,
+      owner,
+      now,
+      kind,
+      mode,
+      version,
+      before,
+      after,
+    ).run();
+    return { ok: true };
+  }
   let image = null;
   if (photo) {
     requireThat(

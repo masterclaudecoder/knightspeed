@@ -35,6 +35,7 @@ function step() {
   const { fen, depth, key, done } = queue.shift();
   let score,
     second,
+    pv = [],
     best,
     finished = false;
   reviewing = depth > 12;
@@ -83,7 +84,11 @@ function step() {
     if (m) {
       const value = m[1] === "mate" ? Math.sign(+m[2]) * 10000 : +m[2];
       if (data.includes("multipv 2 ")) second = value;
-      else score = value;
+      else {
+        score = value;
+        const line = data.match(/ pv (.+)/);
+        if (line) pv = line[1].split(" ").slice(0, 7);
+      }
     }
     if (data.startsWith("bestmove")) {
       best = data.split(" ")[1];
@@ -98,12 +103,16 @@ function step() {
       }
       // Only use the preliminary gap when both searches agree on best.
       if (firstChoice === best && gap != null) second = score - gap;
-      finish(score == null ? null : { score, best, second });
+      finish(
+        score == null
+          ? null
+          : { score, best, second, pv: pv[0] === best ? pv : [best] },
+      );
     }
   };
   search(2, quick ? depth - 3 : depth);
 }
-function evaluate(fen, depth) {
+export function evaluate(fen, depth) {
   const key = edition + " " + depth + " " + fen;
   if (!cache.has(key))
     cache.set(
@@ -140,6 +149,9 @@ export async function analyze(m, depth) {
     loss,
     best: best.san,
     reply: after.best,
+    replyLine: after.pv,
+    bestLine: before.pv,
+    before: before.score * (m.color === "w" ? 1 : -1),
     eval: after.score * (m.color === "w" ? -1 : 1),
   };
 }

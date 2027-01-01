@@ -278,3 +278,51 @@ test("Installer routes only to a matching public release and otherwise falls bac
     env.BUCKET = original;
   }
 });
+test("Phone login replaces the previous device without inheriting consent", async () => {
+  const cred = { name: "Pilot", password: "A private example password" };
+  const res = await call("api/native-register", {}, cred);
+  assert.equal(res.headers.get("set-cookie"), null);
+  const phone = { "X-Knight-Device": (await res.json()).key };
+  assert.equal(phone["X-Knight-Device"].length, 72);
+  assert.equal(
+    (await call("api/device/privacy", phone, { reports: true, photos: true }))
+      .status,
+    200,
+  );
+  const next = await call("api/native-login", {}, cred);
+  assert.equal(next.status, 200);
+  assert.equal(
+    (await call("api/device/privacy", phone, { reports: true, photos: true }))
+      .status,
+    401,
+  );
+  const current = { "X-Knight-Device": (await next.json()).key };
+  assert.equal(
+    (await call("api/device/report", current, { consent: true })).status,
+    403,
+  );
+  assert.equal((await call("api/device/unlink", current, {})).status, 200);
+});
+test("Guest consent, no photos, no linking and scheduled expiry", async () => {
+  const v = {
+    kind: "scan",
+    version: "3.3",
+    mode: "auto",
+    before: Array(64).fill(""),
+    after: ["wQ", ...Array(63).fill("")],
+  };
+  const send = (extra) => call("api/guest", {}, { ...v, ...extra });
+  assert.equal((await send({})).status, 403);
+  assert.equal((await send({ consent: true, photo: "photo" })).status, 403);
+  assert.equal((await send({ consent: true })).status, 200);
+  const count = () =>
+    sql
+      .prepare(
+        "SELECT COUNT(*) AS n FROM corrections WHERE owner='guest' AND image IS NULL",
+      )
+      .get().n;
+  assert.equal(count(), 1);
+  sql.exec("UPDATE corrections SET created=1 WHERE owner='guest'");
+  await call("api/expire", {}, {});
+  assert.equal(count(), 0);
+});

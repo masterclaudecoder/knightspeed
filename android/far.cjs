@@ -10,7 +10,8 @@ const { chromium } = require("playwright"),
     p.setDefaultTimeout(5000);
     p.on("pageerror", console.error);
     await p.goto("http://127.0.0.1:3123");
-    await p.evaluate(() => {
+    const h1 = process.argv.includes("--h1");
+    await p.evaluate((h1) => {
       const c = document.createElement("canvas"),
         x = c.getContext("2d");
       c.width = 600;
@@ -22,10 +23,16 @@ const { chromium } = require("playwright"),
         x.fillStyle = "#333";
         x.fillRect(0, 0, 600, 780);
         if (zoom) return;
-        const proj = (f, r) => [
-          300 + ((4 - f) * 48) / (1 + (r - 4) * 0.04),
-          390 + ((4 - r) * 42) / (1 + (r - 4) * 0.04),
-        ];
+        const proj = (f, r) =>
+          h1
+            ? [
+                300 + ((f - 4) * 50 - (r - 4) * 6) / (1 - (r + f - 8) * 0.023),
+                390 + ((r - 4) * 45 + (f - 4) * 6) / (1 - (r + f - 8) * 0.023),
+              ]
+            : [
+                300 + ((4 - f) * 48) / (1 + (r - 4) * 0.04),
+                390 + ((4 - r) * 42) / (1 + (r - 4) * 0.04),
+              ];
         for (let r = 0; r < 8; r++)
           for (let f = 0; f < 8; f++) {
             const dark = (f + r) % 2;
@@ -43,6 +50,11 @@ const { chromium } = require("playwright"),
             x.stroke();
             x.fill();
             let occupied = r < 2 || r >= 6;
+            if (window.reply) {
+              const square = "abcdefgh"[f] + (8 - r);
+              if (square === reply.slice(0, 2)) occupied = false;
+              if (square === reply.slice(2)) occupied = true;
+            }
             for (const [file, from, to] of [
               [4, 6, 4],
               [6, 0, 2],
@@ -77,13 +89,82 @@ const { chromium } = require("playwright"),
         setInterval(draw, 70);
         return c.captureStream(20);
       };
-    });
+    }, h1);
     const status = (t) => p.waitForSelector('#status:text("' + t + '")');
     await p.click("#time");
     await p.fill("#inc", "2");
     await p.click("dialog .primary");
+    const bot = process.argv.includes("--bot");
+    if (bot) {
+      await p.click("#settings");
+      await p.click(".settingsTabs button:nth-child(2)");
+      await p.click("#vs");
+      await p.click("#startBot");
+    }
     await p.click("#camera");
     await status("Board found");
+    if (bot) {
+      await p.click("#camera");
+      await status("Tracking");
+      await p.evaluate(() => (window.step = 1));
+      await p.waitForSelector("#guide .mini");
+      const reply = (await p.textContent("#guide")).match(
+        /([a-h]\d) → ([a-h]\d)/,
+      );
+      const lan = reply[1] + reply[2],
+        clock = await p.innerText("#clockb");
+      await p.evaluate(
+        (m) => (window.reply = m),
+        lan === "a7a6" ? "b7b6" : "a7a6",
+      );
+      await p.waitForTimeout(1450);
+      assert.equal(
+        await p.evaluate(() => JSON.parse(localStorage.current).rows.length),
+        1,
+      );
+      assert.equal(await p.innerText("#clockb"), clock);
+      await p.evaluate((m) => (window.reply = m), lan);
+      await p.waitForFunction(
+        () => JSON.parse(localStorage.current).rows.length === 2,
+      );
+      assert.equal(
+        await p.evaluate(() => JSON.parse(localStorage.current).rows[1].lan),
+        lan,
+      );
+      console.log(
+        "Camera enforced CPU instruction and held the clock during placement",
+        lan,
+      );
+      return;
+    }
+    if (h1) {
+      await p.click("#zoomLevel");
+      await p.click("#moreZoom");
+      assert.equal(await p.textContent("#zoomLevel"), "1.1×");
+      assert.equal(
+        await p.locator("#lens video").evaluate((v) => v.style.transform),
+        "scale(1.1)",
+      );
+      await p.click("#autoZoom");
+      await p.click("#zoomLevel");
+      await status("Board found");
+      await p.click("#camera");
+      for (const [i, sq] of ["e4", "f6", "h4", "a6", "g3"].entries()) {
+        await status("Tracking");
+        await p.evaluate((n) => (window.step = n), i + 1);
+        await p.waitForSelector("[data-s=" + sq + "] img", {
+          state: "attached",
+        });
+        console.log("H1 view detected", sq);
+      }
+      assert.deepEqual(
+        await p.evaluate(() =>
+          JSON.parse(localStorage.current).rows.map((r) => r.lan),
+        ),
+        ["e2e4", "g8f6", "h2h4", "a7a6", "g2g3"],
+      );
+      return;
+    }
     await p.evaluate(() => (window.zoom = true));
     await status("Finding board");
     await p.click("#scanHub");

@@ -85,58 +85,209 @@ function playerInsight(moves, precise, errors, worst) {
     return "Overlooked " + checks.length + " checks. Look for forcing moves.";
   if (worst?.a.loss >= 75 && worst.a.best && worst.a.best !== worst.san)
     return (
+      worst.a.lesson ||
       "Review the move from " +
-      worst.lan.slice(0, 2) +
-      " to " +
-      worst.lan.slice(2, 4) +
-      ". It cost the most."
+        worst.lan.slice(0, 2) +
+        " to " +
+        worst.lan.slice(2, 4) +
+        ". It cost the most."
     );
   const accurate = precise.filter((r) => r.san.includes("x")).length;
   return accurate >= 2
     ? "Played " + accurate + " precise captures."
     : precise.length + " of " + moves.length + " moves were precise.";
 }
+const pieceName = (t) => pieces[t].toLowerCase();
+function follow(fen, line) {
+  const b = new Chess(fen),
+    out = [];
+  for (const lan of line || []) {
+    try {
+      out.push(b.move(lan));
+    } catch {
+      break;
+    }
+  }
+  return out;
+}
+function idea(m) {
+  const b = new Chess(m.after),
+    own = m.color,
+    enemy = b.turn();
+  if (b.isCheckmate()) return "Checkmate. The king has no legal escape.";
+  if (b.isStalemate())
+    return "No legal moves remain and the king is safe. Stalemate ends the game in a draw.";
+  if (m.promotion)
+    return (
+      "The pawn promotes to a " + pieceName(m.promotion) + " on " + m.to + "."
+    );
+  const targets = b
+    .board()
+    .flat()
+    .filter(
+      (p) =>
+        p && p.color === enemy && b.attackers(p.square, own).includes(m.to),
+    );
+  const major = targets.filter((t) => t.type !== "p");
+  const describe = (p) => pieceName(p.type) + " on " + p.square;
+  if (major.length >= 2)
+    return (
+      "The " +
+      pieceName(m.piece) +
+      " attacks both the " +
+      describe(major[0]) +
+      " and the " +
+      describe(major[1]) +
+      "."
+    );
+  if (b.isCheck())
+    return (
+      "This gives check. " +
+      (b.moves().length === 1
+        ? "The only reply is " + b.moves()[0] + "."
+        : "The king must be made safe before anything else.")
+    );
+  for (const target of targets) {
+    const support = b.attackers(target.square, own).find((s) => s !== m.to);
+    if (!support) continue;
+    const joint =
+      "The " +
+      pieceName(m.piece) +
+      " and the " +
+      pieceName(b.get(support).type) +
+      " on " +
+      support +
+      " both attack " +
+      target.square +
+      ".";
+    if (m.piece === "n") {
+      const hypothetical = new Chess(m.after);
+      hypothetical.remove(m.to);
+      hypothetical.put({ type: "n", color: own }, target.square);
+      const fork = hypothetical
+        .board()
+        .flat()
+        .filter(
+          (p) =>
+            p &&
+            p.color === enemy &&
+            "qrk".includes(p.type) &&
+            hypothetical.attackers(p.square, own).includes(target.square),
+        );
+      if (fork.length >= 2)
+        return (
+          joint +
+          " A knight on " +
+          target.square +
+          " would fork the " +
+          describe(fork[0]) +
+          " and the " +
+          describe(fork[1]) +
+          "."
+        );
+    }
+    return joint;
+  }
+  if (major.length)
+    return (
+      "The " +
+      pieceName(m.piece) +
+      " now attacks the " +
+      describe(major[0]) +
+      "."
+    );
+  const prev = new Chess(m.before);
+  const defended = b
+    .board()
+    .flat()
+    .find(
+      (p) =>
+        p &&
+        p.color === own &&
+        p.square !== m.to &&
+        b.isAttacked(p.square, enemy) &&
+        b.attackers(p.square, own).includes(m.to) &&
+        !prev.attackers(p.square, own).includes(m.from),
+    );
+  if (defended)
+    return (
+      "From " +
+      m.to +
+      ", the " +
+      pieceName(m.piece) +
+      " defends the " +
+      describe(defended) +
+      " against capture."
+    );
+  if (m.isKingsideCastle() || m.isQueensideCastle())
+    return "Castling moves the king off the central files and brings the rook into play.";
+  if (m.captured)
+    return (
+      "The " +
+      pieceName(m.piece) +
+      " captures the " +
+      pieceName(m.captured) +
+      " on " +
+      m.to +
+      (b.moves({ verbose: true }).some((r) => r.to === m.to)
+        ? " but a recapture is possible."
+        : ". There is no immediate recapture.")
+    );
+  if (prev.isAttacked(m.from, enemy) && !b.isAttacked(m.to, enemy))
+    return (
+      "This gets the " +
+      pieceName(m.piece) +
+      " off the attacked square " +
+      m.from +
+      "."
+    );
+  const center = ["e4", "d4", "d5", "e5"].filter(
+    (s) =>
+      b.attackers(s, own).includes(m.to) &&
+      !prev.attackers(s, own).includes(m.from),
+  );
+  if (center.length)
+    return (
+      "The " +
+      pieceName(m.piece) +
+      " gains control of " +
+      center.join(" and ") +
+      " in the center."
+    );
+  if (/[bn]/.test(m.piece) && m.from[1] === (own === "w" ? "1" : "8"))
+    return (
+      "This develops the " + pieceName(m.piece) + " from its starting rank."
+    );
+  return "";
+}
 function advice(played, best, a) {
-  if (played.san.endsWith("#"))
-    return "Checkmate. The king has no legal escape.";
-  if (!best || a.loss < 35) return "";
-  if (best.san.endsWith("#")) return "Mate was available. " + explain(best);
-  // Describe Stockfish's actual reply, without assuming the piece is lost.
-  const reply =
-    a.reply &&
-    new Chess(played.after)
-      .moves({ verbose: true })
-      .find((m) => m.lan === a.reply);
+  const reply = follow(played.after, a.replyLine || [a.reply])[0];
+  const loss = best && a.loss >= 35;
+  if (played.san.endsWith("#")) return idea(played);
+  if (best?.san.endsWith("#")) return "Mate was available. " + explain(best);
   if (reply?.san.endsWith("#"))
     return names[reply.color] + " can mate on " + reply.to + ".";
-  if (reply?.captured)
+  if (loss && reply) {
+    const reason = idea(reply);
+    const fix = idea(best);
     return (
       names[reply.color] +
-      " can take your " +
-      pieces[reply.captured].toLowerCase() +
-      " on " +
-      reply.to +
-      "."
+      " can reply with " +
+      reply.san +
+      ". " +
+      reason +
+      (fix
+        ? " " + best.san + " was stronger. " + fix
+        : " Try " + best.san + " instead.")
     );
-  if (best.captured)
-    return (
-      "Instead, take the " +
-      pieces[best.captured].toLowerCase() +
-      " on " +
-      best.to +
-      " with your " +
-      pieces[best.piece].toLowerCase() +
-      "."
-    );
-  if (best.san.endsWith("+"))
-    return (
-      "Give check with the " +
-      pieces[best.piece].toLowerCase() +
-      " on " +
-      best.to +
-      " to force a reply."
-    );
-  return "Try this line. " + explain(best);
+  }
+  return (
+    idea(played) ||
+    (a.best === played.san ? "Stockfish’s first choice. " : "") +
+      (reply
+        ? names[reply.color] + " can continue with " + reply.san + "."
+        : "")
+  );
 }
 function score(n) {
   if (!Number.isFinite(n)) return "–";
@@ -155,6 +306,7 @@ function stats(list, c) {
   );
   const elo = estimate(list, c);
   const strong =
+    precise.find((r) => r.a.reason?.includes("fork") || r.san.endsWith("#")) ||
     precise.find((r) => r.tactic && r.a.grade === "Best") ||
     precise.find((r) => r.a.grade === "Best") ||
     precise[0];
@@ -168,7 +320,14 @@ function stats(list, c) {
   return {
     elo: elo ? "~" + elo : "–",
     avg: n ? Math.round(avg) : "–",
-    insight: n ? playerInsight(moves, precise, errors, worst) : "",
+    insight: n
+      ? (strong
+          ? "Strong play on " + strong.san + ". " + (strong.a.reason || "")
+          : "") +
+        " " +
+        playerInsight(moves, precise, errors, worst) +
+        (worst?.a.loss >= 75 && worst.a.lesson ? " " + worst.a.lesson : "")
+      : "",
     precise: precise.length,
     errors: errors.length,
     strong,
@@ -256,7 +415,7 @@ export function graph(list) {
   );
 }
 
-let attacks = localStorage.getItem("threats") !== "off";
+let attacks = localStorage.getItem("threats") === "on";
 export function inspectMove(
   list,
   fen,
@@ -301,8 +460,8 @@ export function inspectMove(
           "<small>" +
           (r.tactic || "") +
           "</small></div>" +
-          (insight ? '<p class="advice">' + insight + "</p>" : "") +
-          '<div class="stat"><b>' +
+          '<p class="advice"></p><div id="variation"></div><details class="engineDetails"><summary>Engine details</summary><div class="stat"><b>' +
+          (Number.isFinite(a.before) ? score(a.before) + " → " : "") +
           score(a.eval) +
           "</b>White eval<b>" +
           a.loss +
@@ -310,7 +469,7 @@ export function inspectMove(
           (a.engine === 19
             ? "Stockfish 19 " + (a.edition || "Lite") + ", depth " + a.depth
             : "Earlier analysis") +
-          "</small>"
+          "</small></details>"
         : a === null
           ? "<small>Analysis unavailable</small>"
           : "<small>Analyzing…</small>") +
@@ -326,6 +485,53 @@ export function inspectMove(
     at("better")?.setAttribute("aria-pressed", m === best);
     at("translation").textContent = explain(m);
     at("positionView").innerHTML = diagram(labels(next.board()));
+    if (a) {
+      const note = document.querySelector(".inspect .advice");
+      note.textContent =
+        m === best
+          ? idea(best) || "Stockfish prefers this line."
+          : insight || "";
+      note.hidden = !note.textContent;
+      const moves =
+        m === best
+          ? follow(before, a.bestLine)
+          : [played, ...follow(played.after, a.replyLine || [a.reply])];
+      const variation = at("variation");
+      variation.innerHTML =
+        moves.length > 1
+          ? moves
+              .map(
+                (x, i) =>
+                  '<button data-follow="' +
+                  i +
+                  '" aria-pressed="' +
+                  (i === 0) +
+                  '">' +
+                  notation(x.san) +
+                  "</button>",
+              )
+              .join("")
+          : "";
+      variation.querySelectorAll("button").forEach(
+        (btn, i) =>
+          (btn.onclick = () => {
+            if (!i) return select(m);
+            const step = moves[i],
+              pos = new Chess(step.after);
+            at("positionView").innerHTML = diagram(labels(pos.board()));
+            drawLine(at("setupGrid"), pos, step, false, false);
+            at("translation").textContent =
+              names[step.color] + ". " + explain(step);
+            note.textContent = idea(step);
+            note.hidden = !note.textContent;
+            variation
+              .querySelectorAll("button")
+              .forEach((el) => el.setAttribute("aria-pressed", el === btn));
+            at("attacks").disabled = true;
+            at("attacks").setAttribute("aria-pressed", false);
+          }),
+      );
+    }
     const count = drawLine(at("setupGrid"), next, m, isBest, attacks);
     at("attacks").setAttribute("aria-pressed", attacks);
     at("attacks").disabled = !count;
@@ -365,4 +571,67 @@ export function inspectMove(
     at(key).onclick = () =>
       inspectMove(list, fen, n, modal, icon, mark, Math.sign(n - index));
   }
+}
+
+export function recaps(m, a) {
+  const best =
+    !a.best || a.best === m.san ? null : new Chess(m.before).move(a.best);
+  return { reason: idea(m), lesson: advice(m, best, a) };
+}
+let reviewList, lastReviewed, step;
+export function boardReview(list, fen, inspect, icon, mark) {
+  if (reviewList !== list || list.at(-1) !== lastReviewed) {
+    reviewList = list;
+    lastReviewed = list.at(-1);
+    step = list.length - 1;
+  }
+  step = Math.min(list.length - 1, Math.max(0, step));
+  const host = at("reviewBoard");
+  function paint() {
+    const b = new Chess(fen);
+    let m;
+    for (const r of list.slice(0, step + 1)) m = b.move(r.lan);
+    const row = list[step];
+    host.innerHTML =
+      '<div class="reviewDiagram">' +
+      diagram(labels(b.board())).replace(
+        'id="setupGrid"',
+        'class="analysisGrid"',
+      ) +
+      '</div><div class="step"><button id="reviewPrev" aria-label="Previous position">' +
+      icon(ChevronLeft, 18) +
+      '</button><button id="detailsMove">' +
+      moveIcon(row) +
+      notation(row.san) +
+      mark(row) +
+      '</button><button id="reviewNext" aria-label="Next position">' +
+      icon(ChevronRight, 18) +
+      '</button></div><p id="lesson"></p>';
+    const el = host.querySelector(".analysisGrid");
+    drawLine(el, b, m, false, false);
+    const text = at("lesson");
+    text.textContent = row.a
+      ? row.a.lesson ||
+        advice(
+          m,
+          row.a.best && row.a.best !== m.san
+            ? new Chess(m.before).move(row.a.best)
+            : null,
+          row.a,
+        )
+      : explain(m);
+    at("reviewPrev").disabled = !step;
+    at("reviewNext").disabled = step >= list.length - 1;
+    at("reviewPrev").onclick = () => {
+      step--;
+      paint();
+    };
+    at("reviewNext").onclick = () => {
+      step++;
+      paint();
+    };
+    at("detailsMove").onclick = () => inspect(step);
+    el.onclick = () => inspect(step);
+  }
+  paint();
 }

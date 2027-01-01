@@ -1,8 +1,8 @@
 import { paths } from "./brand.mjs";
 export const finderArt = `<svg class="finderArt" viewBox="0 0 300 216" fill="none" aria-hidden="true">
 <defs>
-<linearGradient id="stripe"><stop stop-color="#b5ec68" stop-opacity="0"/><stop offset=".24" stop-color="#b5ec68"/><stop offset=".76" stop-color="#b5ec68"/><stop offset="1" stop-color="#b5ec68" stop-opacity="0"/></linearGradient>
-<linearGradient id="light" x2="0" y2="1"><stop stop-color="#b8e965" stop-opacity="0"/><stop offset="1" stop-color="#b8e965" stop-opacity=".24"/></linearGradient>
+<linearGradient id="stripe"><stop stop-color="var(--phase)" stop-opacity="0"/><stop offset=".24" stop-color="var(--phase)"/><stop offset=".76" stop-color="var(--phase)"/><stop offset="1" stop-color="var(--phase)" stop-opacity="0"/></linearGradient>
+<linearGradient id="light" x2="0" y2="1"><stop stop-color="var(--phase)" stop-opacity="0"/><stop offset="1" stop-color="var(--phase)" stop-opacity=".24"/></linearGradient>
 </defs>
 <g stroke="#a2d662" stroke-linecap="round" stroke-width="4">
 <path d="M66 58V38Q66 24 80 24H100M200 24H220Q234 24 234 38V58M66 158V178Q66 192 80 192H100M200 192H220Q234 192 234 178V158"/>

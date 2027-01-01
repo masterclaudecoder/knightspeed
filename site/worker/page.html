@@ -31,9 +31,7 @@
           ><a href="#changes">Changelog</a>
         </nav>
         <div class="actions">
-          <a class="btn primary" href="/get" id="download"
-            >Download APK</a
-          >
+          <a class="btn primary" href="/get" id="download">Download APK</a>
           <button id="account" aria-label="Sign in">Sign in</button>
         </div>
       </div>
@@ -50,12 +48,8 @@
           />
         </div>
         <div class="intro">
-          <h1 id="headline">Track moves<br />on your board.</h1>
-          <p>
-            Point your Android camera at the chessboard. Knightspeed switches
-            clocks as you play and saves your moves for offline analysis with
-            Stockfish 19.
-          </p>
+          <h1 id="headline">Track moves<br /><em>on your board.</em></h1>
+          <p>Automatic clocks and offline Stockfish 19 analysis.</p>
           <a href="/get" class="btn primary install">
             <svg
               width="23"
@@ -73,7 +67,8 @@
             Download for Android
             <span class="fileSize" hidden></span>
           </a>
-          <small>Requires Android 8 or later</small>
+          <button type="button" id="tryHint" hidden>Try a hint</button>
+          <small>Android 8 or later</small>
           <a class="alternate" href="/download/single" download
             >Use backup download</a
           >
@@ -82,10 +77,7 @@
       <section class="guide" id="setup" aria-labelledby="guide-title">
         <div class="directions">
           <h2 id="guide-title">Set up your camera</h2>
-          <p>
-            Keep all four corners in view. Choose the corner closest to your
-            phone.
-          </p>
+          <p>Tap the corner nearest your phone.</p>
           <p id="pawnTip" aria-live="polite">
             Raise the stand until you can see the bases of the far pawns.
           </p>
@@ -118,32 +110,28 @@
         </div>
         <div class="playHelp">
           <p>
-            In Camera, match the corner labels to your board, then tap
+            Match all four corners, then tap
             <strong>Track</strong>.
           </p>
           <details>
-            <summary>If the stand shifts or a move is missed</summary>
+            <summary>Missed a move?</summary>
             <p>
-              Wait for the grid to settle. If you see
-              <strong>Move unclear</strong>, tap <strong>Compare</strong> to
-              check the position and add the missed move.
+              Let the grid settle, then tap <strong>Compare</strong> to add the
+              move.
             </p>
           </details>
           <details>
-            <summary>Replay a game on this site</summary>
+            <summary>Save a replay</summary>
             <p>
-              <a href="#account">Get a pairing code</a> and enter it under
-              <strong>Telemetry &amp; account</strong> in Android app settings.
-              Open a game and choose <strong>Save replay online</strong> in the
-              same settings. Only the moves, starting position and clock details
-              are saved.
+              In Settings, sign in under <a href="#account">Account</a> and
+              select <strong>Save replay online</strong>.
             </p>
           </details>
         </div>
       </section>
     </main>
     <footer>
-      <span>Knightspeed 3.2</span><a href="#privacy">Privacy</a
+      <span>Knightspeed 3.3</span><a href="#privacy">Privacy</a
       ><a href="/source" download>Source</a><a href="/licenses">Licenses</a>
     </footer>
     <dialog id="modal"></dialog>

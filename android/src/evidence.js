@@ -786,3 +786,86 @@ export function projectedTransfer(moves, map, diff, spatial, before, after) {
   }
   return winner;
 }
+
+// Compare departures against empty squares of the same colour, measured
+// independently in each frame. A passing shadow is not a vacated square.
+export function resolveOrigin(
+  match,
+  moves,
+  board,
+  before,
+  after,
+  diff,
+  spatial,
+) {
+  const metric = (a, b) =>
+    Math.abs(a[34] - b[34]) +
+    0.55 * Math.abs(a[35] - b[35]) +
+    0.35 * Math.abs(a[68] - a[0] - (b[68] - b[0]));
+  function surface(frame, i) {
+    const peers = [];
+    for (let j = 0; j < 64; j++)
+      if (
+        !board[j] &&
+        j !== i &&
+        diff[j] < 9 &&
+        !((i ^ (i >> 3) ^ j ^ (j >> 3)) & 1)
+      )
+        peers.push(metric(frame[i], frame[j]));
+    if (peers.length < 4) return Infinity;
+    return peers.sort((a, b) => a - b)[Math.floor(peers.length * 0.24)];
+  }
+  const usable = moves.filter(
+    (m) =>
+      !/[ekqp]/.test(m.flags) &&
+      (!match || m.to === match.to) &&
+      Math.max(diff[index(m.to)], spatial[index(m.to)]) >= 5,
+  );
+  if (match && usable.length < 2) return match;
+  const candidates = [];
+  for (const m of usable) {
+    const a = index(m.from),
+      b = index(m.to);
+    if (Math.min(spatial[a], spatial[b]) < 3 || diff[a] < 2.1 || diff[b] < 2.1)
+      continue;
+    const old = surface(before, a),
+      bare = surface(after, a);
+    if (
+      !Number.isFinite(old) ||
+      bare > Math.min(23, old * 0.53) ||
+      old - bare < 4
+    )
+      continue;
+    const gain = surface(after, b) - surface(before, b);
+    if (!m.captured && (!(gain > 3) || !Number.isFinite(gain))) continue;
+    const transfer = metric(before[a], after[b]);
+    if (transfer > Math.max(28, 0.7 * (diff[a] + diff[b]))) continue;
+    const score =
+      (old - bare) * 0.55 +
+      spatial[a] * 0.45 +
+      Math.min(spatial[b], 24) * 0.4 -
+      transfer * 0.32;
+    candidates.push({ m, a, b, score });
+  }
+  candidates.sort((x, y) => y.score - x.score);
+  const winner = candidates[0];
+  if (!winner || winner.score < 7) return match;
+  if (candidates[1] && candidates[1].score > winner.score * 0.65) return null;
+  if (!match) {
+    if (
+      winner.m.captured ||
+      diff.some((n, i) => i !== winner.a && i !== winner.b && n > 8)
+    )
+      return;
+    return winner.m;
+  }
+  if (winner.m.from === match.from) return match;
+  const orig = index(match.from);
+  if (
+    diff[orig] < 3 ||
+    retained(before[orig], after[orig]) ||
+    surface(after, orig) > surface(before, orig) * 0.8
+  )
+    return winner.m;
+  return null;
+}

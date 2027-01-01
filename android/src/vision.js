@@ -3,6 +3,7 @@ import { diagnose } from "./diagnosis";
 import { frameLog, trace } from "./log";
 import {
   exposed,
+  resolveOrigin,
   bumped,
   retained,
   castleEvidence,
@@ -71,6 +72,22 @@ let border,
   manualGrid = false,
   oriented = false,
   candidate = "";
+let zoom = 0;
+export function setZoom(value) {
+  if (taps) return;
+  zoom = value;
+  video.style.transform = zoom > 1 ? "scale(" + zoom + ")" : "";
+  lens.style.transform = "";
+  if (!feed) return;
+  grid = reference = previous = recent = null;
+  stable = weakFrames = 0;
+  candidate = "";
+  motionUntil = performance.now() + 360;
+  if (baseline) {
+    recovering = true;
+    quietViews = 0;
+  }
+}
 export const tracking = () => !!baseline;
 export const active = () => !!feed;
 export const frozen = () => !!taps;
@@ -128,6 +145,8 @@ export function stop() {
   feed?.getTracks().forEach((t) => t.stop());
   priorFrame = feed = border = currentGray = null;
   video.style.filter = "";
+  video.style.transform = "";
+  zoom = 0;
   video.srcObject = null;
   grid = previous = baseline = taps = reference = null;
   stable = misses = turn = 0;
@@ -233,13 +252,18 @@ export function rotateGrid() {
 }
 // Move only the preview. Detection always sees the full sensor image.
 function centerPreview(points) {
+  if (zoom) {
+    lens.style.transform = "";
+    lens.style.setProperty("--badgeScale", "1");
+    return;
+  }
   const frame = lens.parentElement;
   if (!lens.clientWidth) return;
   const x = points.map((p) => (p[0] * lens.clientWidth) / canvas.width);
   const y = points.map((p) => (p[1] * lens.clientHeight) / canvas.height);
   const dx = (Math.min(...x) + Math.max(...x) - lens.clientWidth) / 2;
   const dy = (Math.min(...y) + Math.max(...y) - lens.clientHeight) / 2;
-  const zoom = Math.max(
+  const fit = Math.max(
     1,
     Math.min(
       2,
@@ -247,9 +271,9 @@ function centerPreview(points) {
       (frame.clientHeight * 0.78) / (Math.max(...y) - Math.min(...y)),
     ),
   );
-  lens.style.setProperty("--badgeScale", String(1 / zoom));
+  lens.style.setProperty("--badgeScale", String(1 / fit));
   lens.style.transform =
-    "scale(" + zoom + ") translate(" + -dx + "px," + -dy + "px)";
+    "scale(" + fit + ") translate(" + -dx + "px," + -dy + "px)";
 }
 function overlay(h) {
   // The live video is composited below this transparent annotation layer.
@@ -292,14 +316,15 @@ function overlay(h) {
     ctx.stroke();
   }
   ctx.restore();
-  const last = ui.last();
-  let ends;
+  const guide = ui.guide?.();
+  const last = guide || ui.last();
+  let ends, bend;
   if (tracking() && last) {
     const cells = [last.slice(0, 2), last.slice(2, 4)].map((s) => [
       s.charCodeAt(0) - 97,
       8 - Number(s[1]),
     ]);
-    const tint = ui.tint();
+    const tint = guide ? "#51caff" : ui.tint();
     ctx.save();
     ctx.strokeStyle = tint;
     ctx.lineWidth = 1.65;
@@ -319,19 +344,36 @@ function overlay(h) {
       ctx.stroke();
     }
     ends = cells.map(([x, y]) => point(h, x + 0.5, y + 0.5));
-    const len = distance(...ends),
-      [dx, dy] = ends[1].map((v, i) => v - ends[0][i]);
+    const [[ax, ay], [bx, by]] = cells;
+    const jump = Math.abs((bx - ax) * (by - ay)) === 2;
+    if (jump)
+      bend = point(
+        h,
+        ...(Math.abs(bx - ax) === 2
+          ? [bx + 0.5, ay + 0.5]
+          : [ax + 0.5, by + 0.5]),
+      );
+    const tail = bend || ends[0],
+      len = distance(tail, ends[1]),
+      [dx, dy] = ends[1].map((v, i) => v - tail[i]);
     const pitch = distance(point(h, 4, 4), point(h, 5, 4));
-    const head = Math.min(len * 0.22, pitch * 0.23);
-    ctx.translate(...ends[0]);
+    const head = Math.min(len * 0.32, pitch * 0.32);
+    ctx.lineWidth = Math.max(3, Math.min(10, pitch * 0.155));
+    if (bend) path(ends[0], bend);
+    ctx.translate(...tail);
     ctx.rotate(Math.atan2(dy, dx));
-    ctx.lineWidth = Math.max(2.5, Math.min(5, pitch * 0.084));
     ctx.lineCap = "round";
     ctx.fillStyle = tint;
     ctx.shadowColor = "#191c18b0";
     ctx.shadowBlur = 3;
     ctx.beginPath();
-    ctx.arc(head * 0.45, 0, ctx.lineWidth * 0.94, 0, Math.PI * 2);
+    ctx.arc(
+      bend ? 0 : head * 0.45,
+      0,
+      ctx.lineWidth * (bend ? 0.5 : 0.8),
+      0,
+      Math.PI * 2,
+    );
     ctx.fill();
     path([head * 0.45, 0], [len - head * 0.96, 0]);
     ctx.beginPath();
@@ -365,11 +407,11 @@ function overlay(h) {
   }
   ctx.font = "800 15px Nunito";
   ctx.textAlign = "center";
-  const badge = tracking() && last && ui.badge();
+  const badge = tracking() && !guide && last && ui.badge();
   marker.hidden = !badge;
   if (tracking() && last) {
     if (badge) {
-      const [x, y] = ends[0].map((n, i) => (n + ends[1][i]) / 2);
+      const [x, y] = bend || ends[0].map((n, i) => (n + ends[1][i]) / 2);
       if (marker.dataset.mark !== badge || marker.dataset.move !== last) {
         marker.dataset.move = last;
         marker.innerHTML = badge;
@@ -642,7 +684,20 @@ function frame() {
     previous = null;
     stable = 0;
   }
-  reader.drawImage(video, 0, 0, w, h);
+  const vw = video.videoWidth,
+    vh = video.videoHeight,
+    z = zoom || 1;
+  reader.drawImage(
+    video,
+    (vw - vw / z) / 2,
+    (vh - vh / z) / 2,
+    vw / z,
+    vh / z,
+    0,
+    0,
+    w,
+    h,
+  );
   const rgba = reader.getImageData(0, 0, w, h).data,
     gray = new Uint8Array(w * h);
   const gain = ui.lowLight()
@@ -986,7 +1041,23 @@ function frame() {
     peak >= 18 ||
     subtle ||
     faint;
-  if (!changing) {
+  const faintBase =
+    !changing &&
+    peak >= 2.2 &&
+    stable >= 1 &&
+    !moved &&
+    Math.max(...spatial) > 6
+      ? resolveOrigin(
+          null,
+          ui.moves(),
+          ui.position(),
+          baseline,
+          now,
+          diff,
+          spatial,
+        )
+      : null;
+  if (!changing && !faintBase) {
     candidate = "";
     weakFrames = 0;
     ui.warn("");
@@ -1006,8 +1077,8 @@ function frame() {
   const moves = ui.moves();
   const castle =
     significant >= 2 && castleEvidence(moves, diff, spatial, baseline, now);
-  let match = castle || identify(diff, moves);
-  let needed = castle ? 4 : 2;
+  let match = castle || faintBase || identify(diff, moves);
+  let needed = faintBase ? 5 : castle ? 4 : 2;
   if (!match) {
     match = subtle || subtleMove(diff, spatial, () => moves);
     if (match) needed = 3;
@@ -1048,7 +1119,7 @@ function frame() {
       strong.length === 4 &&
       diff.every((n, i) => strong.includes(i) || n <= Math.max(9, peak * 0.12))
     ) {
-      pair = ui.pair(strong);
+      if (!ui.againstBot?.()) pair = ui.pair(strong);
     }
     match = pair?.[0] || settledMove(diff, surface, occupancy, evidence?.move);
     if (match) needed = 5;
@@ -1114,6 +1185,27 @@ function frame() {
       forcedArrival(moves, diff, spatial, baseline, now) ||
       overhangMove(moves, ui.position(), diff, baseline, now);
     if (match) needed = 4;
+  }
+  if (
+    !pair &&
+    !castle &&
+    !moved &&
+    stable >= 1 &&
+    (!match || !/[ekqp]/.test(match.flags))
+  ) {
+    const changed = resolveOrigin(
+      match,
+      moves,
+      ui.position(),
+      baseline,
+      now,
+      diff,
+      spatial,
+    );
+    if (changed !== match) {
+      match = changed;
+      needed = 5;
+    }
   }
   if (!match || moved || !delta.length) {
     candidate = "";
@@ -1190,10 +1282,28 @@ function frame() {
   // Check local motion independently of the global stability threshold.
   // A sliding pawn or fingers can change just one endpoint while the
   // rest of the board is still. Don't save those pixels as the next baseline.
-  if (full && !pair && match.san.endsWith("+") && significant >= 3) {
+  if (
+    full &&
+    !ui.againstBot?.() &&
+    !pair &&
+    match.san.endsWith("+") &&
+    significant >= 3
+  ) {
     pair = forcedPair(match, ui.replies(match), diff, spatial);
     if (pair) needed = 4;
   }
+  if (ui.computer?.()) {
+    pair = undefined;
+    if (match.lan !== ui.guide()) {
+      candidate = "";
+      weakFrames = 0;
+      ui.warn("Wrong piece or square", {
+        detail: "Restore the position and play the blue move.",
+      });
+      report("Follow blue move");
+      return;
+    }
+  } else if (ui.againstBot?.()) pair = undefined;
   const pathMoves = pair || [match];
   const ends = pathMoves
     .flatMap((m) => [m.from, m.to])
@@ -1249,7 +1359,7 @@ function frame() {
     !moved &&
     !relock &&
     ends.every((i) => diff[i] >= 12);
-  if (!settling && candidate !== key && !review) ui.checking?.();
+  if (!settling && candidate !== key) ui.checking?.();
   if (candidate !== key || settling) voteStart = performance.now();
   weakFrames = candidate === key ? weakFrames + 1 : 1;
   candidate = settling ? "" : key;

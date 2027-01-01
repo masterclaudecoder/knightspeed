@@ -29,10 +29,10 @@ const { chromium } = require("playwright"),
     await p.tap("nav button:nth-child(2)");
     await p.tap("[data-s=e2]");
     await p.tap("[data-s=e4]");
-    await p.waitForFunction(() => heard.length === 2);
+    await p.waitForFunction(() => heard.length === 3);
     await p.tap("#settings");
     await p.tap("#sounds summary");
-    assert.deepEqual(await heard(), [66, 70]);
+    assert.deepEqual(await heard(), [38, 66, 70]);
     assert.deepEqual(await p.evaluate(() => pulses), ["move"]);
     assert(await p.isChecked("#haptics"));
     assert.deepEqual(
@@ -78,14 +78,14 @@ const { chromium } = require("playwright"),
     await p.tap("#close");
     await p.tap("[data-s=e7]");
     await p.tap("[data-s=e5]");
-    await p.waitForFunction(() => heard.length === 4);
-    assert.deepEqual((await heard()).slice(2), [66, 70]);
+    await p.waitForFunction(() => heard.length === 5);
+    assert.deepEqual((await heard()).slice(2), [38, 66, 70]);
     await p.tap("#settings");
     await p.tap("#sounds summary");
     await set("tile", 0);
     await p.uncheck("#haptics");
     await p.tap("#change");
-    assert.equal((await heard()).length, 4);
+    assert.equal((await heard()).length, 5);
     await p.reload();
     await p.tap("#settings");
     await p.tap("#sounds summary");

@@ -1,8 +1,19 @@
+import { request, configure, stopBot } from "./opponent";
+import { previewGrade } from "./sound";
+import { Bot, Lightbulb, UserRound, SlidersHorizontal } from "lucide";
 import { capture, cloudPanel } from "./cloud";
 import { enter, switchPage as transition } from "./motion";
 import { gameList } from "./history";
 import { gradeOrder, trail } from "./trails";
-import { overview, graph, inspectMove, notation, moveIcon } from "./analysis";
+import {
+  boardReview,
+  recaps,
+  overview,
+  graph,
+  inspectMove,
+  notation,
+  moveIcon,
+} from "./analysis";
 import { checkingSound, moveSound, invalidate, soundPanel } from "./sound";
 import { logSettings, trace, recording } from "./log";
 import { undoInstructions } from "./undo";
@@ -56,7 +67,14 @@ import {
   Star,
   Check,
 } from "lucide";
-import { analyze, tactic, stopReview, edition, switchEngine } from "./engine";
+import {
+  evaluate,
+  analyze,
+  tactic,
+  stopReview,
+  edition,
+  switchEngine,
+} from "./engine";
 import * as vision from "./vision";
 const $ = (s) => document.querySelector(s),
   id = (n) => $("#" + n),
@@ -122,14 +140,105 @@ let minutes = read("minutes", 10),
   view = null,
   toastTimer,
   paused = false;
+let opponent = null,
+  guideMove = null,
+  thinking = "",
+  suggest = localStorage.getItem("suggest") === "yes";
+const computer = () => opponent && game.turn() === opponent.color && !result();
+function guidePlayer() {
+  const fen = game.fen();
+  const key = !result() && (computer() || suggest) ? fen + " " + edition : "";
+  if (thinking !== key) {
+    stopBot();
+    guideMove = null;
+    thinking = key;
+    if (key) {
+      const accept = (move, fallback) => {
+        if (key !== thinking || game.fen() !== fen) return;
+        if (fallback) toast("Limited search");
+        if (computer()) {
+          tick();
+          if (result()) return;
+        }
+        guideMove = move;
+        render();
+      };
+      if (computer())
+        request(fen, opponent, rows.at(-2)?.lan.slice(2, 4), accept);
+      else
+        evaluate(fen, depthFor("liveDepth")).then((v) => {
+          if (key !== thinking || game.fen() !== fen) return;
+          if (v?.best) accept(new Chess(fen).move(v.best));
+          else {
+            id("guide").textContent = "Retry hint";
+            id("guide").onclick = () => {
+              thinking = "";
+              guidePlayer();
+            };
+          }
+        });
+    }
+  }
+  const el = id("guide");
+  el.hidden = !key;
+  if (!key) return;
+  el.innerHTML =
+    icon(computer() ? Bot : Lightbulb, 18) +
+    (guideMove
+      ? (computer() ? "Play for " : "Best for ") +
+        names[game.turn()] +
+        " " +
+        moveIcon(guideMove) +
+        guideMove.from +
+        " → " +
+        guideMove.to +
+        (guideMove.promotion ? " = " + guideMove.promotion.toUpperCase() : "")
+      : computer()
+        ? "Thinking…"
+        : "Finding best move…");
+  el.onclick = () => {
+    if (!guideMove) return;
+    if (computer() && !live && !vision.tracking())
+      play(guideMove.from, guideMove.to, guideMove.promotion);
+    else
+      toast(
+        (computer() ? "Move " : "Suggested move for ") +
+          names[game.turn()] +
+          " " +
+          {
+            p: "pawn",
+            n: "knight",
+            r: "rook",
+            b: "bishop",
+            q: "queen",
+            k: "king",
+          }[guideMove.piece] +
+          " from " +
+          guideMove.from +
+          " to " +
+          guideMove.to,
+      );
+  };
+  if (badges && rows.at(-1)?.a)
+    el.insertAdjacentHTML("beforeend", mark(rows.at(-1)));
+  if (guideMove)
+    for (const s of [guideMove.from, guideMove.to])
+      id("board")
+        .querySelector('[data-s="' + s + '"]')
+        ?.classList.add("hintSquare");
+}
 const initial = () => ({ w: minutes * 60000, b: minutes * 60000 });
 function save() {
   localStorage.setItem(
     "current",
-    JSON.stringify({ rows, times, minutes, inc, paused, startFen }),
+    JSON.stringify({ rows, times, minutes, inc, paused, startFen, opponent }),
   );
 }
 function load(data) {
+  stopBot();
+  thinking = "";
+  guideMove = null;
+  opponent = data?.opponent || null;
   invalidate();
   slide = null;
   closeFeed();
@@ -166,6 +275,7 @@ function playSurface() {
     !document.hidden &&
     !navigating &&
     !dlg.open &&
+    id("zoomBar").hidden &&
     !vision.frozen() &&
     id("scanMenu").hidden &&
     id("toolMenu").hidden
@@ -244,7 +354,7 @@ function tick() {
   if (!running) return;
   const now = performance.now(),
     c = game.turn();
-  if (!playSurface()) {
+  if (!playSurface() || (computer() && guideMove)) {
     stamp = now;
     return;
   }
@@ -316,7 +426,11 @@ async function grade(m, r, feedback) {
   const requested = edition;
   const a = await analyze(m, depthFor("liveDepth"));
   if (requested !== edition) return grade(m, r, feedback);
-  if (r.a?.engine === 19 && r.a.depth >= (a?.depth || 0)) return;
+  if (r.a?.engine === 19 && r.a.depth >= (a?.depth || 0)) {
+    if (rows.includes(r)) feedback?.(r.a.grade);
+    return;
+  }
+  if (a) Object.assign(a, recaps(m, a));
   r.a = a;
   id("translation")?.refresh?.(r);
   if (!rows.includes(r)) {
@@ -327,7 +441,7 @@ async function grade(m, r, feedback) {
     return;
   }
   if (!r.a) toast("Stockfish unavailable");
-  else if (rows.at(-1) === r) feedback?.(r.a.grade);
+  else feedback?.(r.a.grade);
   save();
   render();
 }
@@ -358,6 +472,7 @@ async function deepReview(list, fen) {
       const a = await analyze(move, depth);
       if (deepJob !== job) return;
       if (!a) throw Error();
+      Object.assign(a, recaps(move, a));
       r.a = a;
       id("translation")?.refresh?.(r);
       if (list === rows) save();
@@ -372,6 +487,18 @@ async function deepReview(list, fen) {
   }
 }
 function play(from, to, promotion) {
+  if (
+    computer() &&
+    (!guideMove ||
+      guideMove.from !== from ||
+      guideMove.to !== to ||
+      (promotion && guideMove.promotion !== promotion))
+  ) {
+    selected = null;
+    render();
+    return toast("Follow the blue move");
+  }
+  if (computer()) promotion = guideMove.promotion;
   tick();
   if (result()) return;
   if (
@@ -473,7 +600,16 @@ function player(c) {
     c +
     'P.png"></div>' +
     '<span class="playerName">' +
-    names[c] +
+    (opponent?.color === c
+      ? "CPU " +
+        (opponent.policy === "open"
+          ? "Open"
+          : opponent.policy === "worst"
+            ? "Worst"
+            : opponent.policy === "random"
+              ? "Random"
+              : opponent.elo)
+      : names[c]) +
     "</span>" +
     (rows.length && game.turn() === c && !result()
       ? '<span class="turnCue" aria-hidden="true">to move</span>'
@@ -588,6 +724,32 @@ function render() {
       : "Start clock";
   id("run").disabled = !!result();
   id("undo").disabled = !rows.length;
+  const side = id("sideMoves"),
+    atEnd = side.scrollHeight - side.scrollTop - side.clientHeight < 10;
+  side.innerHTML = rows.length
+    ? rows
+        .map(
+          (r, i) =>
+            '<button data-ply="' +
+            i +
+            '">' +
+            moveIcon(r) +
+            notation(r.san) +
+            mark(r) +
+            "</button>",
+        )
+        .join("")
+    : "<small>Moves</small>";
+  side
+    .querySelectorAll("button")
+    .forEach(
+      (b, i) =>
+        (b.onclick = () => inspectMove(rows, startFen, i, modal, icon, mark)),
+    );
+  if (atEnd || side.dataset.count !== String(rows.length))
+    side.scrollTop = side.scrollHeight;
+  side.dataset.count = rows.length;
+  guidePlayer();
   cameraControls();
   line();
   if (tab === 1) review();
@@ -788,6 +950,9 @@ function closeFeed() {
   clearTimeout(acceptedTimer);
   acceptedUntil = 0;
   vision.stop();
+  id("zoomBar").hidden = true;
+  id("zoomLevel").textContent = "Auto";
+  id("zoom").value = 1;
   autoScan = opening = ready = false;
   diagnosis = null;
   notice = warning = "";
@@ -811,6 +976,7 @@ function cameraControls() {
     frozen = vision.frozen();
   const finder = id("finder");
   finder.classList.toggle("stream", on);
+  id("zoomLevel").hidden = !on || frozen || !!result();
   finder.classList.toggle("frozen", frozen);
   const idle = id("idle");
   const stage = cameraError
@@ -826,6 +992,7 @@ function cameraControls() {
     stage,
     rows.length,
     rows.at(-1)?.san,
+    startFen,
     game.turn(),
     result(),
   ].join("-");
@@ -833,7 +1000,14 @@ function cameraControls() {
     idle.dataset.key = state;
     idle.dataset.stage = stage;
     idle.innerHTML =
-      (cameraError ? icon(CameraOff, 48) : finderArt) +
+      (cameraError
+        ? icon(CameraOff, 48)
+        : stage === "resume" || stage === "done"
+          ? diagram(labels(game.board())).replace(
+              'id="setupGrid"',
+              'class="analysisGrid resumeGrid" aria-hidden="true"',
+            )
+          : finderArt) +
       "<b>" +
       (cameraError
         ? "Camera unavailable"
@@ -858,7 +1032,16 @@ function cameraControls() {
               '</small><button id="position">' +
               icon(Pencil, 15) +
               "Set position</button>");
-    if (id("showFinal")) id("showFinal").onclick = () => id("moveList").click();
+    if (id("showFinal"))
+      id("showFinal").onclick = () => switchPage(1, () => show(1));
+    const grid = idle.querySelector(".resumeGrid");
+    if (grid) {
+      for (const s of rows.at(-1)?.lan.match(/[a-h][1-8]/g) || []) {
+        grid.children[
+          (8 - Number(s[1])) * 8 + s.charCodeAt(0) - 97
+        ].classList.add("hintSquare");
+      }
+    }
     if (id("position")) id("position").onclick = () => editPosition();
   }
   const accepted =
@@ -879,6 +1062,25 @@ function cameraControls() {
       : notice === "Check position" && vision.suggestedMove()
         ? "Review move"
         : guidance[notice] || notice;
+  finder.dataset.phase = result()
+    ? "done"
+    : accepted
+      ? "accepted"
+      : !on
+        ? stage
+        : caption === "Illegal move"
+          ? "illegal"
+          : /Hand|position|blocked|alignment|glare|Follow|unclear|Review|displaced|corner/.test(
+                caption,
+              )
+            ? "warning"
+            : /Checking/.test(caption)
+              ? "checking"
+              : caption === "Tracking"
+                ? "live"
+                : ready
+                  ? "found"
+                  : "search";
   status.dataset.illegal = caption === "Illegal move";
   status.dataset.accepted = accepted;
   if (
@@ -1100,6 +1302,9 @@ function openFeed() {
     mode: () => trackingMode,
     position: () => game.board().flat(),
     last: () => rows.at(-1)?.lan,
+    guide: () => guideMove?.lan,
+    computer,
+    againstBot: () => !!opponent,
     tint,
     badge: () => (badges ? mark(rows.at(-1)) : ""),
     pair: (cells) => {
@@ -1137,7 +1342,8 @@ function openFeed() {
       cameraError = true;
       pause();
     },
-    enabled: () => !paused && playSurface() && !result(),
+    enabled: () =>
+      !paused && playSurface() && !result() && (!computer() || !!guideMove),
   });
 }
 function recordCameraMoves(moves) {
@@ -1155,6 +1361,13 @@ id("missed").onclick = () => {
     toast,
   );
   correction(game, diagnosis?.cells, recovery, icon(RotateCw, 18), (moves) => {
+    if (
+      opponent &&
+      (moves.length !== 1 || (computer() && moves[0]?.lan !== guideMove?.lan))
+    ) {
+      toast("Enter the indicated move");
+      return false;
+    }
     if (!vision.tracking() || result() || !moves.length || !vision.start())
       return false;
     dlg.close();
@@ -1189,11 +1402,40 @@ id("sync").onclick = () => {
     render();
   };
 };
+id("zoomLevel").onclick = () => {
+  tick();
+  stamp = performance.now();
+  id("zoomBar").hidden = !id("zoomBar").hidden;
+  scanMenu(false);
+  menu(false);
+};
+function zoomTo(value) {
+  id("zoom").value = value || 1;
+  id("zoomLevel").textContent = value
+    ? Number(id("zoom").value).toFixed(1) + "×"
+    : "Auto";
+  vision.setZoom(value ? Number(id("zoom").value) : 0);
+}
+id("autoZoom").onclick = () => zoomTo(0);
+id("zoom").oninput = (e) => zoomTo(e.target.value);
+id("moreZoom").onclick = () => zoomTo(+id("zoom").value + 0.1);
+id("lessZoom").onclick = () => zoomTo(Math.max(1, +id("zoom").value - 0.1));
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    if (!id("zoomBar").hidden && !e.target.closest("#zoomBar,#zoomLevel")) {
+      id("zoomBar").hidden = true;
+      stamp = performance.now();
+    }
+  },
+  true,
+);
 id("manual").onclick = () => vision.manual();
 id("rotate").onclick = () => vision.rotateGrid();
 id("camera").onclick = () => {
   if (vision.frozen()) return vision.manual();
   if (result()) return endGame();
+  id("zoomBar").hidden = true;
   if (vision.tracking()) {
     closeFeed();
     pause();
@@ -1247,6 +1489,15 @@ function archive(finished = false) {
   archives = archives.filter((a) => a.archived || ++recent <= 50);
   localStorage.setItem("archives", JSON.stringify(archives));
 }
+function setupBot() {
+  configure(modal, (opts) => {
+    const reopen = vision.active();
+    archive();
+    dlg.close();
+    load({ opponent: opts });
+    if (reopen) openFeed();
+  });
+}
 function newGame() {
   modal(
     "New game",
@@ -1255,7 +1506,9 @@ function newGame() {
       (rows.length ? ". Current game goes to History." : ".") +
       '</p><button class="primary">' +
       icon(LayoutGrid, 19) +
-      'Starting position</button><button class="wide" id="newScan">' +
+      'Starting position</button><button id="newBot" class="wide">' +
+      icon(Bot, 18) +
+      'Play opponent</button><button class="wide" id="newScan">' +
       icon(ScanLine, 19) +
       "Scan current board</button>",
   );
@@ -1267,6 +1520,7 @@ function newGame() {
     load();
     if (reopen) openFeed();
   };
+  id("newBot").onclick = setupBot;
   id("newScan").onclick = () => {
     if (running) pause();
     dlg.close();
@@ -1419,9 +1673,66 @@ id("settings").onclick = () => {
     end.onclick = endGame;
     top.after(end);
   }
+  settingsTabs(top);
   id("change").onclick = () => id("time").click();
   id("new").onclick = newGame;
 };
+function settingsTabs(top) {
+  const tabs = document.createElement("div");
+  tabs.className = "settingsTabs";
+  tabs.innerHTML = [
+    ["Game", SlidersHorizontal],
+    ["Opponent", Bot],
+    ["Account", UserRound],
+  ]
+    .map(([t, g]) => "<button>" + icon(g, 17) + t + "</button>")
+    .join("");
+  const gamePage = document.createElement("section"),
+    account = document.createElement("section"),
+    bot = document.createElement("section");
+  gamePage.append(...[...dlg.children].slice(1));
+  account.append(gamePage.querySelector("#cloudPanel"));
+  bot.innerHTML =
+    '<button class="primary wide" id="vs">' +
+    icon(Bot, 20) +
+    'Play opponent</button><small>Choose Elo and mix playing styles. Move both sides on your board.</small><label>Suggest best moves<input type="checkbox" id="hintMode"></label><small>Training only. Shows a move for the side to play.</small>';
+  dlg.append(tabs, gamePage, bot, account);
+  id("hintMode").checked = suggest;
+  id("hintMode").onchange = (e) => {
+    suggest = e.target.checked;
+    localStorage.setItem("suggest", suggest ? "yes" : "no");
+    thinking = "";
+    render();
+  };
+  id("vs").onclick = setupBot;
+  const pages = [gamePage, bot, account];
+  function select(i) {
+    pages.forEach((p, j) => {
+      p.hidden = i !== j;
+      tabs.children[j].setAttribute("aria-selected", i === j);
+    });
+    if (i === 2) id("cloudPanel").open = true;
+    pages[i].scrollTop = 0;
+    enter(pages[i], 1, 8);
+  }
+  pages.forEach((p, i) => {
+    tabs.children[i].onclick = () => select(i);
+    p.querySelectorAll("details").forEach((d) =>
+      d.addEventListener("toggle", () => {
+        if (!d.open) return;
+        for (const other of p.querySelectorAll("details"))
+          if (other !== d) other.open = false;
+        for (const el of [...d.children].slice(1)) enter(el, 1, 6);
+        if (
+          !p.hidden &&
+          d.getBoundingClientRect().bottom > p.getBoundingClientRect().bottom
+        )
+          p.scrollTo({ top: d.offsetTop - 4, behavior: "smooth" });
+      }),
+    );
+  });
+  select(0);
+}
 id("time").onclick = () => {
   modal(
     "Time control",
@@ -1483,7 +1794,7 @@ id("time").onclick = () => {
     localStorage.setItem("minutes", m);
     localStorage.setItem("inc", i);
     dlg.close();
-    load();
+    load({ opponent });
   };
 };
 function review() {
@@ -1503,13 +1814,14 @@ function review() {
     return;
   }
   html +=
+    '<div id="reviewBoard"></div>' +
     overview(list, icon) +
     graph(list) +
     '<details class="fold" id="grades"><summary>' +
     icon(Star, 18) +
     "Move grades</summary>" +
     (trails
-      ? '<small class="trailKey">Stripes for accuracy, diamonds for errors.</small>'
+      ? '<small class="trailKey">Stripes show accuracy. Peaks mark exceptional moves. Diamonds show errors.</small>'
       : "") +
     '<div class="legend">' +
     gradeOrder
@@ -1567,6 +1879,7 @@ function review() {
           node.querySelector("h2").textContent;
         return;
       }
+      if (old.id === "reviewBoard") return;
       if (old.innerHTML !== node.innerHTML) {
         if (
           old.tagName === "DETAILS" &&
@@ -1580,6 +1893,7 @@ function review() {
   for (const key of opened) id(key).open = true;
   const inspect = (i) =>
     inspectMove(list, view ? view.startFen : startFen, i, modal, icon, mark);
+  boardReview(list, view ? view.startFen : startFen, inspect, icon, mark);
   id("metrics").onclick = () =>
     modal(
       "Game stats",
@@ -1648,6 +1962,7 @@ function review() {
       (b) =>
         (b.onclick = () => {
           const g = b.dataset.grade;
+          previewGrade(g);
           modal(
             g,
             "<p>" +
@@ -1769,7 +2084,10 @@ window.back = () => {
   if (dlg.open && id("backScan")) id("backScan").click();
   else if (dlg.open && id("scanBack")) id("scanBack").click();
   else if (dlg.open) dlg.close();
-  else if (!id("scanMenu").hidden) scanMenu(false);
+  else if (!id("zoomBar").hidden) {
+    id("zoomBar").hidden = true;
+    stamp = performance.now();
+  } else if (!id("scanMenu").hidden) scanMenu(false);
   else if (!id("toolMenu").hidden) menu(false);
   else if (tab)
     switchPage(-1, () => {

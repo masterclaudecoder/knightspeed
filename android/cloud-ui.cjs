@@ -17,7 +17,7 @@ const { chromium } = require("playwright"),
         visit() {},
         post(id, a, d) {
           sent.push([a, JSON.parse(d)]);
-          if (a === "pair") paired = true;
+          if (a === "pair" || a.startsWith("native-")) paired = true;
           if (a === "unlink") paired = false;
           setTimeout(() => window.ksReply(id, ""), 20);
         },
@@ -27,9 +27,12 @@ const { chromium } = require("playwright"),
     const click = (s) => p.click(s);
     const settings = async () => {
       await click("#settings");
-      await click("#cloudPanel summary");
+      await click(".settingsTabs button:nth-child(3)");
     };
     await settings();
+    assert(!(await p.isChecked("#ksGuest")));
+    await p.check("#ksGuest");
+    assert.equal(await p.evaluate(() => localStorage.guestSharing), "yes");
     await p.fill("#ksCode", "abcd 1234 5678");
     await click("#ksPair");
     await p.waitForSelector("#ksReports");
@@ -60,6 +63,13 @@ const { chromium } = require("playwright"),
       sent.map((s) => s[0]),
       ["pair", "privacy", "privacy", "privacy", "game", "unlink"],
     );
+    await p.fill("#ksName", "PlayerTest");
+    await p.fill("#ksPass", "Local Test Password");
+    await click("#ksLogin");
+    await p.waitForSelector("#ksReports");
+    assert(!(await p.isChecked("#ksReports")));
+    assert.equal(await p.evaluate(() => localStorage.guestSharing), undefined);
+    assert.equal(await p.evaluate(() => sent.at(-1)[0]), "native-login");
     assert.deepEqual(sent[4][1].moves, ["e2e4"]);
     assert.deepEqual(sent[3][1], { reports: false, photos: false });
     console.log(

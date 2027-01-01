@@ -1420,3 +1420,118 @@ nav a svg {
     gap: 7px;
   }
 }
+.intro h1 em {
+  font-style: normal;
+  color: var(--accent);
+}
+dialog:has(#login) {
+  padding: clamp(20px, 5vw, 30px);
+  border-radius: 22px;
+  border: 1px solid #ffffff1a;
+  background: #262520;
+}
+dialog:has(#login) h2 {
+  letter-spacing: -0.03em;
+  font-size: clamp(1.13rem, 5vw, 1.43rem);
+}
+#login {
+  display: grid;
+  gap: 14px;
+  margin: 17px 0;
+}
+#login label {
+  display: grid;
+  gap: 6px;
+  color: #e1e1dc;
+  font-size: 0.94rem;
+  font-weight: 700;
+}
+#login input {
+  font-size: 1rem;
+  color: #fff;
+  background: #1a1a17;
+  min-height: 48px;
+  border-color: #49493f;
+}
+#login input:focus {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+#login output:empty {
+  display: none;
+}
+#login button,
+.chatgpt {
+  width: 100%;
+  min-height: 49px;
+  justify-content: center;
+}
+dialog a.chatgpt {
+  background: #f7f7f3;
+  color: #151511;
+  font-weight: 750;
+  gap: 10px;
+}
+dialog a.chatgpt:hover {
+  background: #e5e6e1;
+}
+dialog:has(#login) #register {
+  width: 100%;
+  margin: 12px auto 0;
+  color: var(--accent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog:has(#login)[open] {
+    animation: signIn 0.18s ease-out;
+  }
+  @keyframes signIn {
+    from {
+      transform: translateY(8px);
+      opacity: 0;
+    }
+  }
+}
+#tryHint {
+  min-height: 58px;
+  font-size: 1.04rem;
+  gap: 8px;
+  margin-left: 10px;
+  border: 1px solid #ffffff3d;
+  background: #1316108a;
+  color: #f8f9ef;
+}
+#tryHint:hover {
+  background: #374432;
+}
+#example {
+  position: relative;
+  flex-shrink: 0;
+  max-width: 49dvh;
+  margin: auto;
+}
+#example svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  color: #0a79bd;
+  filter: drop-shadow(0 1px 2px #172c4b50);
+}
+#comment {
+  min-height: 3em;
+  font-weight: 700;
+}
+@media (max-width: 1100px) {
+  #tryHint {
+    display: flex;
+    margin: 12px 0 0;
+    min-height: 44px;
+  }
+}
+@media (max-width: 700px) {
+  #tryHint {
+    width: 100%;
+    border: 0;
+    background: transparent;
+  }
+}

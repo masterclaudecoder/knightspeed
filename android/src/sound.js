@@ -2,12 +2,38 @@ import tile0 from "./sounds/tile0.wav";
 import tile1 from "./sounds/tile1.wav";
 import tile2 from "./sounds/tile2.wav";
 import clock from "./sounds/clock.wav";
-import best from "./sounds/best.wav";
-import good from "./sounds/good.wav";
-import error from "./sounds/error.wav";
-
+import Brilliant from "./sounds/Brilliant.wav";
+import Great from "./sounds/Great.wav";
+import Best from "./sounds/Best.wav";
+import Excellent from "./sounds/Excellent.wav";
+import Good from "./sounds/Good.wav";
+import Inaccuracy from "./sounds/Inaccuracy.wav";
+import Mistake from "./sounds/Mistake.wav";
+import Miss from "./sounds/Miss.wav";
+import Blunder from "./sounds/Blunder.wav";
+import Book from "./sounds/Book.wav";
+import Forced from "./sounds/Forced.wav";
+import Tricky from "./sounds/Tricky.wav";
 import checking from "./sounds/checking.wav";
-const clips = { checking, tile0, tile1, tile2, clock, best, good, error };
+const clips = {
+  checking,
+  tile0,
+  tile1,
+  tile2,
+  clock,
+  Brilliant,
+  Great,
+  Best,
+  Excellent,
+  Good,
+  Inaccuracy,
+  Mistake,
+  Miss,
+  Blunder,
+  Book,
+  Forced,
+  Tricky,
+};
 const choices = {
   tile: "Buttons",
   checking: "Processing",
@@ -87,37 +113,38 @@ function tile() {
 }
 export function invalidate() {
   sequence++;
+  pendingCheck = false;
 }
 document.addEventListener("visibilitychange", invalidate);
 function pulse(kind) {
   if (!document.hidden && localStorage.getItem("haptics") !== "off")
     window.KnightCloud?.haptic?.(kind);
 }
-let lastCheck = -Infinity;
+let lastCheck = -Infinity,
+  pendingCheck = false;
 export function checkingSound() {
   const now = performance.now();
-  if (now - lastCheck < 750) return;
+  if (pendingCheck && now - lastCheck < 1000) return;
   lastCheck = now;
+  pendingCheck = true;
   cue("checking", "checking");
 }
 export function moveSound() {
-  const token = ++sequence,
+  const token = sequence,
     time = performance.now();
   pulse("move");
-  cue("clock", "clock");
+  if (!pendingCheck || time - lastCheck >= 1000) checkingSound();
+  pendingCheck = false;
+  const wait = Math.max(0, 90 - (time - lastCheck));
+  cue("clock", "clock", wait / 1000);
   return (grade) => {
     const elapsed = performance.now() - time;
-    if (elapsed > 3500) return;
-    const name = /^(Blunder|Miss|Mistake|Inaccuracy)$/.test(grade)
-      ? "error"
-      : /^(Great|Brilliant|Best)$/.test(grade)
-        ? "best"
-        : "good";
+    const name = clips[grade] ? grade : "Good";
     setTimeout(
       () => {
         if (sequence === token) cue("move", name);
       },
-      Math.max(0, 145 - elapsed),
+      Math.max(0, wait + 150 - elapsed),
     );
   };
 }
@@ -156,9 +183,14 @@ export function soundPanel(host, icon) {
       if (!volume(key)) return;
       unlock();
       if (key === "tile") tile();
-      else cue(key, key === "move" ? "good" : key);
+      else cue(key, key === "move" ? "Good" : key);
     };
     box.append(field);
   }
   host.before(box);
 }
+
+export const previewGrade = (grade) => {
+  unlock();
+  cue("move", grade);
+};

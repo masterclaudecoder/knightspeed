@@ -1,4 +1,4 @@
-import { identity, login, tidy } from "./login.js";
+import { identity, login, tidy, allow } from "./login.js";
 import {
   query,
   all,
@@ -88,7 +88,7 @@ async function mcp(r, e) {
   if (v.method === "initialize")
     return rpc({
       protocolVersion: v.params.protocolVersion,
-      serverInfo: { name: "Knightspeed", version: "3.2" },
+      serverInfo: { name: "Knightspeed", version: "3.3" },
       capabilities: { tools: {} },
     });
   if (v.method === "tools/list")
@@ -205,7 +205,7 @@ async function publish(r, e) {
       count === Math.ceil(size / partSize) &&
       count <= 64 &&
       count > 0 &&
-      version === "3.2",
+      version === "3.3",
   );
   const latest = fileKey(kind);
   const current = await b.head(latest);
@@ -450,6 +450,23 @@ async function handle(r, e, ctx) {
         Date.now(),
       ).first()),
     });
+  if (p === "/api/native-login" || p === "/api/native-register")
+    return login(
+      r,
+      e,
+      p.endsWith("login") ? "/api/login" : "/api/register",
+      await body(r),
+      true,
+    );
+  if (p === "/api/guest") {
+    const v = await body(r);
+    check(v.photo === undefined && v.photoConsent !== true, 403);
+    const ip = r.headers.get("CF-Connecting-IP");
+    if (ip) await allow(e, "guest:" + ip, 35);
+    return json(
+      await saveCorrection(e, { owner: "guest", reports: 1, photos: 0 }, v),
+    );
+  }
   if (p === "/api/pair") return json(await pair(e, (await body(r)).code));
   if (p.startsWith("/api/device/")) {
     const token = r.headers.get("X-Knight-Device");

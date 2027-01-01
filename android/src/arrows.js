@@ -3,40 +3,40 @@ const center = (s) => [s.charCodeAt(0) - 96.5, 8.5 - Number(s[1])];
 function arrow(from, to, paint, role, thin = false) {
   const [x, y] = center(from),
     [u, v] = center(to);
-  const angle = (Math.atan2(v - y, u - x) * 180) / Math.PI;
-  const end = Math.hypot(u - x, v - y) - 0.14,
-    base = end - (thin ? 0.26 : 0.31);
-  const w = thin ? 0.052 : 0.077;
+  const jump = Math.abs((x - u) * (y - v)) === 2;
+  const elbow = jump ? (Math.abs(u - x) === 2 ? [u, y] : [x, v]) : [x, y];
+  const a = Math.atan2(v - elbow[1], u - elbow[0]),
+    t = Math.atan2((jump ? elbow[1] : v) - y, (jump ? elbow[0] : u) - x);
+  const start = [x + 0.21 * Math.cos(t), y + 0.21 * Math.sin(t)];
+  const end = [u - 0.38 * Math.cos(a), v - 0.38 * Math.sin(a)];
+  const w = thin ? 0.152 : 0.218;
   return (
     '<g data-arrow="' +
     role +
-    '" transform="translate(' +
-    x +
-    " " +
-    y +
-    ") rotate(" +
-    angle +
-    ')"><title>' +
+    '" data-bend="' +
+    jump +
+    '"><title>' +
     from +
     " to " +
     to +
-    '</title><path fill="' +
-    paint +
-    '" d="M.21 ' +
-    -w +
-    "H" +
-    base +
-    "v-" +
-    w * 1.6 +
-    "L" +
-    end +
-    " 0 " +
-    base +
+    '</title><polyline points="' +
+    start.join(",") +
     " " +
-    w * 2.6 +
-    "V" +
+    (jump ? elbow.join(",") + " " : "") +
+    end.join(",") +
+    '" stroke="' +
+    paint +
+    '" stroke-width="' +
     w +
-    'H.21Z"/></g>'
+    '" stroke-linecap="round" stroke-linejoin="round" fill="none"/><path transform="translate(' +
+    u +
+    " " +
+    v +
+    ") rotate(" +
+    (a * 180) / Math.PI +
+    ')" fill="' +
+    paint +
+    '" d="M-.06 0 L-.48 -.26 L-.48 .26 Z"/></g>'
   );
 }
 export function drawLine(grid, board, move, isBest, threats) {

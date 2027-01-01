@@ -33,7 +33,7 @@ async function derive(secret, salt) {
     256,
   );
 }
-async function allow(e, id, limit) {
+export async function allow(e, id, limit) {
   const now = Date.now(),
     window = 600000;
   const key = await hash(
@@ -61,7 +61,7 @@ export async function identity(r, e) {
   const id = r.headers.get("oai-authenticated-user-id");
   return { owner: id ? "site:" + id : null, local: false };
 }
-export async function login(r, e, p, v) {
+export async function login(r, e, p, v, native = false) {
   const q = (...args) => query(e, ...args);
   const old = browserKey(r);
   const done = (value, session) =>
@@ -134,6 +134,18 @@ export async function login(r, e, p, v) {
     check(owner && ok, 401, "Check your username and password");
   }
   const key = random();
+  if (native) {
+    await q(
+      "INSERT INTO devices(owner,credential,paired,reports,photos) VALUES(?,?,?,0,0) ON CONFLICT(owner) DO UPDATE SET credential=excluded.credential,paired=excluded.paired,pairing=NULL,until_ms=NULL,reports=0,photos=0",
+      owner,
+      await hash(key),
+      Date.now(),
+    ).run();
+    return Response.json(
+      { ok: true, key },
+      { headers: { "cache-control": "no-store" } },
+    );
+  }
   if (old)
     await q("DELETE FROM sessions WHERE ticket=?", await hash(old)).run();
   await q(
@@ -147,6 +159,11 @@ export async function login(r, e, p, v) {
 export async function tidy(e) {
   await e.DB.batch([
     query(e, "DELETE FROM sessions WHERE expires<=?", Date.now()),
+    query(
+      e,
+      "DELETE FROM corrections WHERE owner='guest' AND created<=?",
+      Date.now() - week * 1000,
+    ),
     query(e, "DELETE FROM attempts WHERE expires<=?", Date.now()),
     query(
       e,

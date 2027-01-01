@@ -1,12 +1,24 @@
-# Knightspeed 3.2
+# Knightspeed 3.3
 
 Android 8 or later with an up-to-date Android System WebView. The APK is signed with a local development key. No account or network is required. Games stay on the device unless you explicitly save a replay. Clearing app storage removes local copies.
 
 This release uses the original Astra Android identity and signing key. Install Knightspeed.apk as an update. Android may override the portrait request on a large display or in multi-window mode. The layout also adapts to these window sizes.
 
+## Play opponent and Suggest
+
+Open Settings and select Opponent. Switch on Suggest best moves for optional live hints for both colors. Use this for training with everyone’s consent. Play opponent starts a new game and guides you through the computer’s move in blue. Place its piece on the real board or tap its instruction on the digital Board with tracking stopped. The computer clock holds during placement. The guide checks the instructed move first. To return to two players, start a regular game.
+
+The opponent uses a separate offline Stockfish 19 Lite worker. Stockfish accepts native Elo targets from 1320 through 3190. The selector extends down to 400 using a heuristic that samples moves scored by Stockfish. Custom styles and lower levels are approximate and have not been calibrated against rated players. No Elo limit removes the strength handicap and searches for up to 2.2 seconds. With custom styles the engine searches multiple candidate lines. Checks, forks and pins get priority under Tricks first. Worst move picks the lowest available score at limited depth. Random makes a weighted random choice. Worst and Random have no rating target.
+
+## Analysis
+
+Step through the game on the Analysis board. Select a move to see the suggested alternative, opponent threats and the continuation. Tap each move in the engine line to play it out. The coaching text explains detected tactical patterns and possible replies. A threat is a possibility and may be avoidable. The position and analysis change as Stockfish searches deeper.
+
 ## Account and privacy
 
-Open Settings and expand Telemetry & account. Visit https://knightspeed.carefulwasp1.chatgpt.site/#account, create a username and password or sign in with ChatGPT, then request a five-minute code. Enter the code in the Android app. Replacing the phone invalidates the previous pairing. Pairing never enables sharing. To save a replay, select the current game or open an archived game, then use Save replay online in Settings. It sends moves, starting position, time control and any clock flag. No video or photos are attached to a replay. Save again to update the same move sequence.
+Open Settings and select Account. Sign in or create a Knightspeed account directly. For ChatGPT, use the browser button, request a five-minute pairing code at https://knightspeed.carefulwasp1.chatgpt.site/#account and enter it on your phone. Replacing the phone invalidates the previous pairing. Pairing never enables sharing. To save a replay, select the current game or open an archived game, then use Save replay online in Settings. It sends moves, starting position, time control and any clock flag. No video or photos are attached to a replay. Save again to update the same move sequence.
+
+Guests can opt in to anonymous corrections without signing in. These include the two layouts, mode, event type, app version and submission time. No photo or device ID is included. Daily cleanup removes guest records older than seven days. Signing in turns guest sharing off.
 
 Share corrections is optional. When enabled it submits board states when a camera move is added, a camera undo is confirmed, a live board edit changes the game, or a corrected scan is applied. These examples can include ordinary takebacks. The site stores both arrangements, event type, tracking mode, version and submission time. A second opt-in permits a single 320 by 320 JPEG of the board from before the change, only when a suitable frame is available. If the grid is misplaced it could show a hand or background. No offline photo queue is used. See Corrections to inspect and remove your data. Turning off sharing applies to new reports. The site blocks photo reads at seven days and deletes them on review or cleanup. Reports and games can be removed separately or by deleting your account.
 
@@ -18,13 +30,19 @@ If the stand shifts, give the grid time to settle. The tracker keeps the last ac
 
 See the [vision research](training/research.md), [trial results](training/validation.md) and [3D and training tools](training/README.md). The four models are procedural approximations. The APK retains the previous neural piece model.
 
+## Camera zoom and tracking
+
+Tap Auto over the live preview to choose 1× to 3× digital zoom. The preview and vision pipeline use the same crop. Keep all four corners visible and allow the grid to settle. Return to Auto for automatic framing. Zoom cannot recover detail lost at the sensor.
+
+If several pieces can reach a destination, the tracker compares each origin against empty squares of matching color before and after the move. Weak transfers can be recovered when a source clears and the destination changes consistently. Synthetic regression cases cover angled H1 and A8 views, a low-contrast white piece and competing queen and pawn origins. This does not guarantee accuracy with other pieces, actual shadows or heavy occlusion.
+
 ## Camera lighting
 
 Low-light boost starts on. It measures board brightness before tracking, reduces small pixel fluctuations and increases contrast when needed. It also brightens the preview. The tracker keeps the same gain during play so a passing hand cannot change the whole board's brightness. Open the rear camera and go to Settings to turn on the lamp. The lamp requires torch support from both the camera and Android WebView. It turns off when the camera closes. When changing lighting during play, keep the position unchanged until Tracking returns. The new lighting needs a fresh camera reference.
 
 ## Sound and move feedback
 
-Settings opens Sound & touch with four independent levels. Buttons, processing, move registration, move grades and haptics default on. Previously saved levels and mutes are kept. Scrolls and navigation are silent. Android system haptic preferences apply.
+In Settings, open Sound & touch with four independent levels. Buttons, processing, move registration, move grades and haptics default on. Previously saved levels and mutes are kept. A short processing cue precedes registration. Each of the 12 grades has a separate sound from an edited Sound foley session. Scrolls and navigation are silent. Android system haptic preferences apply.
 
 Clocks count down only on the unobstructed Camera tab. Board, Analysis, History, menus and dialogs hold both clocks and suspend automatic move entry. A manually paused clock stays paused. A result freezes the clock and starts deeper analysis. Tap End game to save and review.
 

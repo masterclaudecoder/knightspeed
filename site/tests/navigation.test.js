@@ -132,3 +132,16 @@ test("Only actual saved games are selectable, with no fallback after last deleti
   go("#replays");
   assert.ok($(".emptyLibrary"));
 });
+test("Hint walkthrough and branded sign in", async () => {
+  const { $ } = await page({ signedIn: false });
+  $("#tryHint").onclick();
+  assert.equal($("#example").querySelectorAll(".tile").length, 64);
+  $("#hintAction").onclick();
+  assert.match($("#comment").textContent, /c3 to d5/);
+  $("#hintAction").onclick();
+  assert.match($("#comment").textContent, /queen.*rook/);
+  $("#close").onclick();
+  $("#account").onclick();
+  assert.ok($(".chatgpt svg"));
+  assert.ok($("#login input[name='password']"));
+});

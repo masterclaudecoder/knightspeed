@@ -1790,10 +1790,7 @@ dialog h2 .mini ~ button {
   stroke-width: 2.8;
   fill: none;
 }
-.mark.trail:is([title="Mistake"], [title="Blunder"]) svg {
-  stroke-width: 1.7;
-  fill: #211f1d;
-}
+
 #cameraGrade .trail svg {
   width: 15px;
   height: 15px;
@@ -2251,5 +2248,459 @@ dialog .preference small {
       transform: scale(0.94);
       opacity: 0.76;
     }
+  }
+}
+dialog:has(.settingsTabs) {
+  height: min(675px, 89dvh);
+  overflow: hidden;
+}
+dialog:has(.settingsTabs)[open] {
+  display: flex;
+  flex-direction: column;
+}
+.settingsTabs {
+  display: grid;
+  grid-template-columns: 1fr 1.25fr 1fr;
+  gap: 3px;
+  padding: 4px;
+  background: #1f1f1b;
+  border-radius: 13px;
+  margin-bottom: 8px;
+}
+.settingsTabs button {
+  background: transparent;
+  font-size: var(--caption);
+  gap: 4px;
+  color: var(--muted);
+  padding: 0 3px;
+  min-height: 42px;
+}
+.settingsTabs [aria-selected="true"] {
+  background: #45483a;
+  color: #c7ef93;
+  border-radius: 10px;
+}
+.settingsTabs ~ section {
+  position: relative;
+  overflow: auto;
+  overscroll-behavior: contain;
+  flex: 1;
+}
+.settingsTabs ~ section .actionRow button {
+  font-size: var(--body);
+}
+.settingsTabs ~ section > small,
+#botOptions > small {
+  display: block;
+  margin: 10px 0;
+}
+#cloudPanel > summary {
+  display: none;
+}
+#cloudPanel.preference {
+  background: none;
+  padding: 0;
+}
+#botOptions #elo {
+  width: 100%;
+  accent-color: var(--green);
+  padding: 0;
+}
+#botOptions label {
+  margin: 5px 0;
+}
+#eloValue {
+  color: var(--green);
+  font-size: var(--heading);
+}
+.botChips {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 5px 10px 10px;
+}
+.botChips button {
+  font-size: var(--caption);
+  padding: 2px 6px;
+}
+.botChips [aria-pressed="true"] {
+  color: #cefa94;
+  background: #455c30;
+  box-shadow: inset 0 0 0 1px #98ce5b99;
+}
+#botOptions summary small {
+  color: var(--green);
+}
+#botOptions + .actionRow {
+  position: sticky;
+  bottom: -1px;
+  background: #2b2a26;
+  padding: 9px 0;
+  margin: 0;
+}
+#botOptions + .actionRow button {
+  font-size: var(--body);
+}
+#lens {
+  overflow: hidden;
+}
+#zoomLevel,
+#zoomBar {
+  position: absolute;
+  top: 7px;
+  right: 9px;
+  background: #171813ec;
+  z-index: 4;
+  border: 1px solid #ffffff36;
+  color: white;
+}
+#zoomLevel {
+  padding: 0 10px;
+  min-width: 55px;
+  min-height: 39px;
+  font-size: var(--caption);
+  border-radius: 24px;
+}
+#zoomBar {
+  display: flex;
+  align-items: center;
+  top: 54px;
+  padding: 4px;
+  border-radius: 18px;
+  max-width: 95%;
+}
+#zoomBar button {
+  background: none;
+  min-width: 38px;
+  padding: 0 10px;
+}
+#zoomBar input {
+  width: 145px;
+  min-width: 64px;
+  accent-color: var(--green);
+  padding: 0;
+}
+#finder {
+  --phase: #9ccf60;
+}
+#finder[data-phase="search"],
+#finder[data-phase="opening"] {
+  --phase: #6fc2fe;
+}
+#finder[data-phase="found"],
+#finder[data-phase="accepted"] {
+  --phase: #96e882;
+}
+#finder[data-phase="checking"] {
+  --phase: #e0bbff;
+}
+#finder[data-phase="resume"],
+#finder[data-phase="live"] {
+  --phase: #58dfbd;
+}
+#finder[data-phase="done"] {
+  --phase: #f2c267;
+}
+#finder[data-phase="warning"] {
+  --phase: #ffbe61;
+}
+#finder[data-phase="error"],
+#finder[data-phase="illegal"] {
+  --phase: #ff786e;
+}
+#finder.stream #status {
+  background: linear-gradient(180deg, #131611ed, transparent);
+  color: var(--phase);
+  min-height: 61px;
+  padding: 14px 74px 21px 13px;
+}
+#finder.stream:after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  box-shadow: inset 0 3px var(--phase);
+}
+#finder:not(.stream) #idle {
+  background: radial-gradient(
+    ellipse at 50% 40%,
+    color-mix(in srgb, var(--phase) 17%, #1d1e19),
+    #171814 76%
+  );
+}
+#idle .finderArt path[fill="#99cf59"] {
+  fill: var(--phase);
+}
+#idle .finderArt g[stroke] {
+  stroke: var(--phase);
+}
+#idle b,
+#idle > svg:not(.finderArt) {
+  color: var(--phase);
+}
+#rail:has(#guide:not([hidden])) #line:not(.warn) {
+  display: none;
+}
+#rail:has(#guide:not([hidden])):has(.warn) {
+  flex-wrap: wrap;
+}
+#rail:has(.warn) #guide {
+  flex-basis: 100%;
+}
+#guide {
+  flex: 1;
+  gap: 7px;
+  font-size: clamp(13px, 3.8vw, 16px);
+  background: #263e49;
+  color: #98d9ff;
+  padding: 0 6px;
+}
+.hintSquare {
+  box-shadow: inset 0 0 0 4px #31aff6;
+}
+#boardSpace {
+  grid-template-columns: minmax(0, 1fr) clamp(62px, 18%, 130px);
+  gap: 7px;
+  align-content: center;
+}
+#board {
+  height: min(100cqh, calc(100cqw - clamp(62px, 18cqw, 130px) - 7px));
+  width: min(100cqh, calc(100cqw - clamp(62px, 18cqw, 130px) - 7px));
+  aspect-ratio: 1;
+}
+#sideMoves {
+  max-height: min(100cqh, calc(100cqw - clamp(62px, 18cqw, 130px) - 7px));
+  width: 100%;
+  align-self: start;
+  overflow-y: auto;
+  scrollbar-width: none;
+  display: grid;
+  gap: 4px;
+  text-align: center;
+}
+#sideMoves button {
+  padding: 0 3px;
+  font-size: var(--caption);
+  display: flex;
+  gap: 4px;
+  min-height: 36px;
+  border-radius: 8px;
+}
+#sideMoves button:last-child {
+  color: #c8f89c;
+  background: #404d32;
+}
+#sideMoves .mini {
+  width: 16px;
+  height: 16px;
+}
+#sideMoves .mark {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+@container (max-width:495px) {
+  #sideMoves .mark {
+    display: none;
+  }
+  #sideMoves button {
+    gap: 2px;
+    font-size: 12px;
+    min-height: 35px;
+  }
+}
+#reviewBoard {
+  margin: 4px auto 16px;
+}
+.analysisGrid {
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  width: min(100%, 42dvh);
+  aspect-ratio: 1;
+  border-radius: 10px;
+  overflow: hidden;
+  position: relative;
+  isolation: isolate;
+  margin: auto;
+}
+.analysisGrid .square {
+  min-height: 0;
+}
+#reviewBoard .step {
+  gap: 6px;
+}
+#lesson,
+.advice {
+  line-height: 1.45;
+  text-align: left;
+  font-size: var(--body);
+  color: #edece5;
+  margin: 8px 0;
+}
+#lesson:empty {
+  display: none;
+}
+#variation {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  margin: 8px 0;
+  scrollbar-width: none;
+}
+#variation button {
+  min-height: 39px;
+  padding: 0 10px;
+  font-size: var(--caption);
+}
+#variation button[aria-pressed="true"] {
+  background: #465b34;
+  color: #c4ed93;
+}
+.engineDetails summary {
+  color: var(--muted);
+  font-size: var(--caption);
+  padding: 8px 0;
+}
+#translation {
+  min-height: 0;
+}
+.inspect .step {
+  margin: 7px 0;
+}
+@media (min-width: 570px) {
+  #reviewBoard {
+    display: grid;
+    grid-template-columns: 1.25fr 1fr;
+    gap: 10px;
+    align-items: center;
+    grid-template-rows: 1fr auto;
+  }
+  #reviewBoard .reviewDiagram {
+    grid-row: 1/3;
+  }
+  #lesson {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  #reviewBoard .step {
+    grid-column: 2;
+    grid-row: 2;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .settingsTabs button,
+  #status,
+  #idle b,
+  .finderArt path,
+  .botChips button {
+    transition:
+      color 0.22s,
+      fill 0.22s,
+      background-color 0.2s;
+  }
+  #finder.stream:after {
+    transition: box-shadow 0.24s;
+  }
+  #finder[data-phase="search"] #status svg,
+  #finder[data-phase="checking"] #status svg {
+    animation: turnGuide 1.5s linear infinite;
+  }
+  @keyframes turnGuide {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+}
+.ksAuth {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+  min-width: 0;
+}
+#cloudPanel .ksAuth input {
+  height: 46px;
+  font: inherit;
+  width: 100%;
+  margin: 0;
+  border: 1px solid #ffffff20;
+  background: #201f1d;
+  color: white;
+  border-radius: 12px;
+  padding: 0 12px;
+}
+#cloudPanel .ksAuth button {
+  margin: 0;
+  min-height: 44px;
+}
+#ksVisit:has(svg) {
+  background: #f3f2ee;
+  color: #191917;
+}
+#ksCreate {
+  background: transparent;
+  color: var(--green, #abdf70);
+}
+#cloudPanel h3 {
+  margin: 0 0 6px;
+}
+#cloudPanel small {
+  line-height: 1.35;
+}
+#ksInfo:not(:empty) {
+  color: #ceefa7;
+}
+#cloudPanel #ksName,
+#cloudPanel #ksPass {
+  text-transform: none;
+}
+#guide .mark {
+  width: 21px;
+  height: 21px;
+  flex-shrink: 0;
+}
+#guide .mini {
+  width: 20px;
+  height: 20px;
+}
+@media (max-width: 365px) {
+  #guide {
+    font-size: 12px;
+    gap: 4px;
+  }
+  #guide > svg {
+    display: none;
+  }
+}
+#cloudPanel button.primary {
+  background: #82b544;
+  color: white;
+}
+#cloudPanel #ksCreate {
+  min-height: 36px;
+}
+#cloudPanel #ksName::placeholder,
+#cloudPanel #ksPass::placeholder {
+  color: #aca99f;
+}
+#idle .resumeGrid {
+  width: min(59cqh, 77cqw, 285px);
+  margin: 0 auto 15px;
+  flex-shrink: 0;
+  box-shadow:
+    0 12px 25px #0004,
+    0 0 0 2px var(--phase);
+}
+#idle .resumeGrid b,
+#idle .resumeGrid i {
+  display: none;
+}
+#idle .resumeGrid .hintSquare {
+  box-shadow: inset 0 0 0 50px #cfea5166;
+}
+@container (max-height:250px) {
+  #idle .resumeGrid {
+    display: none;
   }
 }

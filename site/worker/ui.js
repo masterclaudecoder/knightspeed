@@ -29,7 +29,7 @@ import {
   RefreshCcw,
   FileDown,
   LogOut,
-  MessageCircle,
+  Lightbulb,
 } from "lucide";
 const $ = (s) => document.querySelector(s),
   root = $("#main"),
@@ -133,7 +133,7 @@ async function run(b, fn) {
 }
 function signin(create = false) {
   modal(
-    create ? "Create account" : "Sign in",
+    create ? "Create account" : "Sign in to Knightspeed",
     '<form id="login"><label>Username<input name="username" minlength="3" maxlength="24" autocomplete="username" required pattern="[A-Za-z0-9_]{3,24}"></label><label>Password<input name="password" type="password" autocomplete="' +
       (create ? "new" : "current") +
       '-password" required minlength="12" maxlength="128" placeholder="12 characters or more"></label>' +
@@ -142,8 +142,8 @@ function signin(create = false) {
         : "") +
       '<button class="primary">' +
       (create ? "Create account" : "Sign in") +
-      '</button><output role="alert"></output></form><a target="_top" class="btn" href="/signin-with-chatgpt?return_to=%2F%23account">' +
-      icon(MessageCircle) +
+      '</button><output role="alert"></output></form><a target="_top" class="btn chatgpt" href="/signin-with-chatgpt?return_to=%2F%23account">' +
+      '<svg width="22" height="22" fill="currentColor" aria-hidden="true" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><title>OpenAI</title><path d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></svg>' +
       'Continue with ChatGPT</a><button class="link" id="register">' +
       (create
         ? "Already registered? Sign in"
@@ -203,7 +203,7 @@ function account() {
     icon(Smartphone) +
     "Android</h2><small>" +
     (linked ? "Paired" : "Not paired") +
-    '</small></div><p>In Knightspeed, open Settings and select Telemetry & account.</p><div id="pairing"></div><div class="row"><button class="primary" id="pair">' +
+    '</small></div><p>In Knightspeed, open Settings and select Account.</p><div id="pairing"></div><div class="row"><button class="primary" id="pair">' +
     (linked ? "Replace phone" : "Get pairing code") +
     "</button>" +
     (linked ? '<button id="unlink">Unpair</button>' : "") +
@@ -350,12 +350,7 @@ function setupGuide() {
       "aria-label",
       "Starting position with pawns on " + targets + " highlighted",
     );
-    tip.textContent =
-      "From " +
-      corner +
-      ", check the pawns on " +
-      targets +
-      ". Raise the phone if you can’t see both bases.";
+    tip.textContent = "Keep the bases of " + targets + " visible.";
   }
   for (const button of panel.querySelectorAll("button"))
     button.onclick = () => select(button.dataset.corner);
@@ -363,6 +358,59 @@ function setupGuide() {
   panel.hidden = false;
 }
 setupGuide();
+// A composed exercise, independent of the player's saved games.
+const hintButton = $("#tryHint");
+hintButton.hidden = false;
+hintButton.innerHTML = icon(Lightbulb, 20) + "Try a hint";
+hintButton.onclick = () => {
+  modal(
+    "Knight fork",
+    '<div id="example" class="board"></div><p id="comment" aria-live="polite"></p><button class="primary" id="hintAction"></button>',
+  );
+  const board = $("#example"),
+    button = $("#hintAction");
+  let stage = 0;
+  function paint() {
+    const game = new Chess("6k1/4q3/1r6/8/8/2N5/8/6K1 w - - 0 1");
+    if (stage === 2) game.move("Nd5");
+    const arrow = (x, y, a) =>
+      '<path transform="translate(' +
+      x +
+      " " +
+      y +
+      ") rotate(" +
+      a +
+      ')" d="M0 0h-.53l.06-.22L0 0l-.47.22-.06-.22Z"/>';
+    const paths =
+      stage === 1
+        ? '<path d="M2.5 5.2V3.5H3" fill="none" stroke="currentColor" stroke-width=".2" stroke-linejoin="round"/>' +
+          arrow(3.43, 3.5, 0)
+        : stage === 2
+          ? '<path d="M3.5 3.2V1.5H4M3.2 3.5H1.5V3" stroke="currentColor" fill="none" stroke-width=".18" stroke-linejoin="round"/>' +
+            arrow(4.44, 1.5, 0) +
+            arrow(1.5, 2.57, -90)
+          : "";
+    board.innerHTML =
+      tiles(
+        boardData(game),
+        [[], ["c3", "d5"], ["b6", "e7"]][stage].map(index),
+      ) +
+      '<svg viewBox="0 0 8 8" aria-hidden="true" fill="currentColor">' +
+      paths +
+      "</svg>";
+    $("#comment").textContent = [
+      "White to move. Can the knight attack two pieces at once?",
+      "Move the knight from c3 to d5.",
+      "The knight attacks the queen on e7 and the rook on b6.",
+    ][stage];
+    button.textContent = ["Show hint", "Play Nd5", "Try again"][stage];
+  }
+  button.onclick = () => {
+    stage = (stage + 1) % 3;
+    paint();
+  };
+  paint();
+};
 function fileSize() {
   const label = $(".fileSize");
   api("release")
@@ -395,7 +443,7 @@ function replays() {
       icon(History, 38) +
       "<h2>No saved games yet</h2>" +
       (linked
-        ? '<p>Open a game in Knightspeed. In Settings, choose Telemetry &amp; account, then Save replay online.</p><button id="refresh">' +
+        ? '<p>Open a game in Knightspeed. In Settings, choose Account, then Save replay online.</p><button id="refresh">' +
           icon(RefreshCcw, 18) +
           "Refresh</button>"
         : '<p>Pair your phone to save a game from Knightspeed.</p><a class="btn primary" href="#account">Pair phone</a>') +
@@ -621,7 +669,7 @@ async function reports(admin, key) {
       "</h2>" +
       (admin
         ? ""
-        : '<p>Sharing is optional. Manage it on your phone under Settings, Telemetry & account.</p><a class="btn" href="#account">Phone settings</a>') +
+        : '<p>Sharing is optional. Manage it on your phone under Settings, Account.</p><a class="btn" href="#account">Phone settings</a>') +
       "</div>";
     return;
   }
@@ -715,6 +763,28 @@ async function reports(admin, key) {
 function changes() {
   const versions = [
     [
+      "3.3",
+      [
+        "Play an opponent with adjustable strength and playing styles",
+        "Live best moves for either side in Suggest mode",
+        "Camera zoom from 1× to 3×",
+        "In-app sign-in and optional anonymous corrections",
+        "A replay board and playable engine lines in Analysis",
+      ],
+      [
+        "Competing move origins when a pawn and queen can reach the same square",
+        "Clock time charged while placing the computer’s move",
+      ],
+      [
+        "New sounds for processing, registration and every move grade",
+        "Settings tabs for Game, Opponent and Account",
+        "Thicker arrows with right angles for knights",
+        "Move history beside the board",
+        "Clearer explanations of threats and missed tactics",
+      ],
+      ["Pairing code requirement for Knightspeed password sign-in"],
+    ],
+    [
       "3.2",
       [
         "Haptic feedback when moves register",
@@ -805,7 +875,7 @@ function changes() {
 }
 function privacy() {
   root.innerHTML =
-    '<section class="narrow"><h1>Privacy</h1><article class="card pad"><h2>Play offline</h2><p>No account is required for the app. A pairing code lets one phone upload to your account. Pairing alone shares no games or corrections.</p><h2>Private games</h2><p>Save replay online sends the starting position, moves, time control and timeout result. No video or photos. Delete a replay in My games.</p><h2>Optional diagnostics</h2><p>When enabled, camera corrections send the before and after board layouts, event type, tracking mode, version and submission time. Photos require a separate switch. A 320 × 320 board crop may include a hand or background if alignment is wrong.</p><p>The developer and their authorized agent can review reports. The review inbox omits your profile. Photos become inaccessible after seven days. The site deletes them on review or during cleanup. Board states remain until you delete the report or account. Deletion covers the site, not copies already shared in a review conversation.</p><h2>Control your data</h2><p>Switch off sharing in the app to stop new reports. Delete existing reports under Corrections. Unpair a phone or remove your Knightspeed data in Account. This does not delete your ChatGPT account.</p><p>Sign-in uses a session cookie. Local usernames are separate from ChatGPT identities. There is no email recovery for local accounts.</p><a class="btn" href="#account">Account</a></article></section>';
+    '<section class="narrow"><h1>Privacy</h1><article class="card pad"><h2>Play offline</h2><p>No account is required for the app. Signing in or using a pairing code connects one phone at a time. Pairing alone shares no games or corrections.</p><h2>Private games</h2><p>Save replay online sends the starting position, moves, time control and timeout result. No video or photos. Delete a replay in My games.</p><h2>Anonymous corrections</h2><p>Guests can opt in to share before and after layouts, mode, version, event type and time. No photos or account ID. The developer can review them. Daily cleanup deletes guest reports after seven days. A short-lived request counter limits abuse.</p><h2>Account diagnostics</h2><p>When enabled, camera corrections send the before and after board layouts, event type, tracking mode, version and submission time. Photos require a separate switch. A 320 × 320 board crop may include a hand or background if alignment is wrong.</p><p>The developer and their authorized agent can review reports. The review inbox omits your profile. Photos become inaccessible after seven days. The site deletes them on review or during cleanup. Board states remain until you delete the report or account. Deletion covers the site, not copies already shared in a review conversation.</p><h2>Control your data</h2><p>Switch off sharing in the app to stop new reports. Delete existing reports under Corrections. Unpair a phone or remove your Knightspeed data in Account. This does not delete your ChatGPT account.</p><p>Sign-in uses a session cookie. Local usernames are separate from ChatGPT identities. There is no email recovery for local accounts.</p><a class="btn" href="#account">Account</a></article></section>';
 }
 function route() {
   const key = ++routeKey;

@@ -21,6 +21,20 @@
             ><span id="cameraGrade" hidden></span>
           </div>
           <div id="idle"></div>
+          <button hidden id="zoomLevel" aria-label="Camera zoom">Auto</button>
+          <div hidden id="zoomBar">
+            <button id="autoZoom">Auto</button
+            ><button id="lessZoom" aria-label="Zoom out">−</button
+            ><input
+              id="zoom"
+              type="range"
+              min="1"
+              max="3"
+              step=".1"
+              value="1"
+              aria-label="Zoom"
+            /><button id="moreZoom" aria-label="Zoom in">+</button>
+          </div>
           <div id="status" role="status"></div>
           <button id="missed" hidden>Missed move?</button>
           <button id="sync" hidden>Sync board</button>
@@ -45,10 +59,13 @@
             ><button id="manual">Manual</button>
           </div>
         </div>
-        <div id="boardSpace"><div id="board"></div></div>
+        <div id="boardSpace">
+          <div id="board"></div>
+          <aside id="sideMoves"></aside>
+        </div>
         <div id="bottom" class="player"></div>
         <div id="rail">
-          <button id="line"></button
+          <button id="guide" hidden></button> <button id="line"></button
           ><button id="moveList" aria-label="Move list"></button>
         </div>
         <div id="controls">

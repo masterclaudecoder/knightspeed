@@ -110,6 +110,7 @@ const { chromium } = require("playwright"),
     await p.tap('[data-row="4"]');
     await p.waitForTimeout(240);
     await shot("attack");
+    await p.tap("#attacks");
     assert((await p.locator('[data-arrow="attack"]').count()) > 0);
     await p.tap("#attacks");
     assert.equal(await p.locator('[data-arrow="attack"]').count(), 0);
