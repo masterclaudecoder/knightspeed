@@ -12,6 +12,15 @@ new Function(
 )(mod);
 const { lessons, chapters, gameFor } = mod.exports;
 assert.equal(new Set(lessons.map((t) => t.id)).size, lessons.length);
+assert.equal(lessons.length, 36);
+for (const [i, t] of lessons.entries()) {
+  if (i > 0)
+    assert.ok(
+      lessons.slice(0, i).some((q) => q.id === t.prerequisite),
+      "earlier example for " + t.id,
+    );
+}
+
 const solutions = lessons.map((t) => {
   const b = gameFor(t);
   const opponent = b.turn() === "w" ? "b" : "w";
@@ -49,6 +58,21 @@ const solutions = lessons.map((t) => {
       page.evaluate(() => JSON.parse(localStorage["knightspeed.course.v1"]));
     await page.goto("http://127.0.0.1:3123");
     await click("nav button:nth-child(5)");
+    assert(await page.isVisible("[data-openings]"));
+    assert(await page.isVisible("[data-personal]"));
+    for (const [width, height] of [
+      [320, 615],
+      [393, 852],
+      [720, 728],
+    ]) {
+      await page.setViewportSize({ width, height });
+      assert(
+        await page
+          .locator("#learn")
+          .evaluate((e) => e.scrollHeight <= e.clientHeight + 1),
+        "Home fits " + width,
+      );
+    }
     await click("[data-resume]");
     await tap("d2");
     await tap("d4");
@@ -84,6 +108,20 @@ const solutions = lessons.map((t) => {
     assert.match(await page.textContent(".courseFinish p"), /1 of 1/);
     await click(".courseFinish button");
     await click("[data-chapter='0']");
+    await click("[data-lesson=king]");
+    await tap("e1");
+    await tap("f2");
+    await click("[data-next]");
+    assert.equal((await save()).resume, "capture");
+    await click(".lessonLink");
+    assert.equal(await page.innerText("#learn h2"), "Change direction");
+    assert.equal((await save()).resume, "capture");
+    await click(".courseBack");
+    assert.equal(await page.innerText("#learn h2"), "Capture the checker");
+    await click(".courseBack");
+    assert.equal(await page.innerText("#learn h2"), "Special moves");
+    await click(".courseBack");
+    await click("[data-chapter='0']");
     await click("[data-lesson=pawns]");
     for (const [width, height] of [
       [320, 615],
@@ -109,11 +147,21 @@ const solutions = lessons.map((t) => {
         );
       });
       assert.ok(fit, "Lesson fit " + width + "x" + height);
+      if (width === 320) {
+        await click(".ideaToggle");
+        assert(await page.isVisible(".coachIdea"));
+        await click(".ideaToggle");
+        assert(await page.isVisible(".reaction"));
+      }
     }
     await click(".courseBack");
     await click(".courseBack");
     for (let chapter = 0; chapter < chapters.length; chapter++) {
       await click("[data-chapter='" + chapter + "']");
+      assert.equal(await page.locator(".lessonList .sketch").count(), 6);
+      await click("[data-start-unit]");
+      assert(await page.isVisible(".coachIdea"));
+      await click(".courseBack");
       for (const task of solutions.filter((t) => t.chapter === chapter)) {
         await page.evaluate(
           (id) => document.querySelector("[data-lesson=" + id + "]").click(),
@@ -124,8 +172,25 @@ const solutions = lessons.map((t) => {
           .first()
           .getAttribute("data-cell");
         assert.equal(start, gameFor(task).turn() === "w" ? "a8" : "h1");
-        for (const move of task.moves) {
+        for (const [step, move] of task.moves.entries()) {
           await page.waitForSelector(".courseTools .hint:enabled");
+          if (chapter === 2 && step > 0) {
+            assert.equal(await page.locator(".moveReasons div").count(), 2);
+            if (task.id === "italian" && step === 1) {
+              const reason = await page.innerText(".moveReasons");
+              assert.match(reason, /d5/);
+              assert.match(reason, /d4/);
+              await click(".otherReplies");
+              assert(
+                await page.isVisible(
+                  ".openingStudy [data-save-book='italian']",
+                ),
+              );
+              await click("[data-exit-book]");
+              assert.equal(await page.innerText(".moveReasons"), reason);
+              assert(await page.isVisible("[data-cell='e5'] img"));
+            }
+          }
           await page.evaluate((move) => {
             const tap = (s) =>
               document.querySelector("[data-cell=" + s + "]").click();
@@ -136,6 +201,8 @@ const solutions = lessons.map((t) => {
           }, move);
         }
         await page.waitForSelector("[data-next]");
+        if (chapter === 2)
+          assert.equal(await page.locator(".moveReasons div").count(), 1);
         assert.equal((await save()).records[task.id].perfect, true, task.id);
         await page.evaluate(() =>
           document.querySelector(".courseBack").click(),
@@ -154,6 +221,8 @@ const solutions = lessons.map((t) => {
     await tap("c8");
     await click("[data-crown=r]");
     await page.waitForSelector("[data-next]");
+    assert.equal((await save()).records.avoid.perfect, true);
+    assert.equal((await save()).records.avoid.unassisted, false);
     assert.deepEqual(errors, []);
     console.log(
       lessons.length +

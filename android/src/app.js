@@ -1,3 +1,6 @@
+import { sayGame, spokenMove, stopVoice, voicePanel } from "./voice";
+import { AudioLines } from "lucide";
+import { personalCount } from "./personal";
 import { learn as openLessons } from "./learn";
 import { moveText, isNatural, setNatural } from "./notation";
 import { GraduationCap, Languages } from "lucide";
@@ -149,6 +152,7 @@ let minutes = read("minutes", 10),
   view = null,
   toastTimer,
   paused = false;
+let mySide = null;
 let opponent = null,
   guideMove = null,
   thinking = "",
@@ -173,6 +177,8 @@ function guidePlayer() {
           if (result()) return;
         }
         guideMove = move;
+        if (!tab && !dlg.open)
+          sayGame((computer() ? "Play " : "Suggestion. ") + spokenMove(move));
         render();
       };
       if (computer())
@@ -251,6 +257,7 @@ function save() {
       paused,
       startFen,
       opponent,
+      mySide,
       mode,
     }),
   );
@@ -263,7 +270,14 @@ function applyMode(next, bot = null) {
   mode = bot ? "versus" : next === "suggest" ? "suggest" : "standard";
 }
 function load(data) {
+  stopVoice();
   applyMode(data?.mode, data?.opponent);
+  mySide = opponent
+    ? opponent.color === "b"
+      ? "w"
+      : "b"
+    : data?.mySide || null;
+  flip = mySide === "b";
   invalidate();
   slide = null;
   closeFeed();
@@ -309,6 +323,7 @@ function playSurface() {
   );
 }
 function switchPage(direction, paint) {
+  stopVoice();
   tick();
   invalidate();
   const ticket = ++navigating;
@@ -320,12 +335,14 @@ function switchPage(direction, paint) {
   });
 }
 dlg.addEventListener("close", () => {
+  stopVoice();
   if (!dlg.open) {
     stamp = performance.now();
     render();
   }
 });
 function modal(title, html) {
+  stopVoice();
   if (!dlg.open) {
     tick();
     invalidate();
@@ -520,6 +537,8 @@ async function deepReview(list, fen, force = false) {
   }
 }
 function play(from, to, promotion) {
+  if (!mySide && !rows.length)
+    return chooseSide(() => play(from, to, promotion));
   if (
     computer() &&
     (!guideMove ||
@@ -583,6 +602,7 @@ function play(from, to, promotion) {
     color: m.color,
     time: { ...times },
     tactic: tactic(m),
+    cpu: opponent?.color === m.color,
   };
   times[m.color] += inc * 1000;
   if (vision.tracking()) undoReferences.set(r, vision.preMove());
@@ -600,6 +620,7 @@ function play(from, to, promotion) {
   render();
   acknowledge();
   grade(m, r, moveSound());
+  if (!tab && !dlg.open) sayGame(result() || spokenMove(m));
   if (result()) deepReview(rows, startFen);
 }
 function tap(s) {
@@ -838,10 +859,61 @@ function render() {
   if (tab === 1) review();
   if (tab === 2) history(false);
 }
+function sideOptions(side) {
+  return ["w", "b"]
+    .map(
+      (c) =>
+        '<button data-seat="' +
+        c +
+        '" aria-pressed="' +
+        (c === side) +
+        '"><img class="mini" alt="" src="' +
+        c +
+        'P.png">' +
+        names[c] +
+        "</button>",
+    )
+    .join("");
+}
+function pickSide(c) {
+  mySide = c;
+  flip = c === "b";
+  save();
+  render();
+}
+function chooseSide(resume) {
+  modal("Play as", '<div class="seatPicker">' + sideOptions(null) + "</div>");
+  dlg.querySelectorAll("[data-seat]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        dlg.addEventListener("close", resume, { once: true });
+        pickSide(b.dataset.seat);
+        dlg.close();
+      }),
+  );
+}
 function line() {
   const last = rows.at(-1),
     end = result(),
     el = id("line");
+  const seats = id("seats");
+  seats.hidden = !!(
+    rows.length ||
+    running ||
+    warning ||
+    end ||
+    opponent ||
+    vision.tracking() ||
+    mode === "suggest"
+  );
+  if (!seats.hidden && seats.dataset.active !== String(mySide)) {
+    seats.dataset.active = String(mySide);
+    seats.innerHTML = "<span>Play as</span>" + sideOptions(mySide);
+    seats
+      .querySelectorAll("button")
+      .forEach((b) => (b.onclick = () => pickSide(b.dataset.seat)));
+  }
+  el.hidden = !seats.hidden;
   id("moveList").hidden = !rows.length;
   const grade = badges && last?.a?.grade;
   el.className =
@@ -877,7 +949,7 @@ new ResizeObserver(([entry]) => {
   side.scrollTop = side.scrollHeight;
 }).observe(id("sideMoves"));
 let leaveLearn;
-function show(i) {
+function show(i, practice = null) {
   leaveLearn?.();
   leaveLearn = null;
   if (i === 2) delete id("history").dataset.key;
@@ -919,7 +991,32 @@ function show(i) {
         }),
     );
   $("main").scrollTop = 0;
-  if (i === 3) leaveLearn = openLessons(id("learn"), icon);
+  if (i === 3)
+    leaveLearn = openLessons(id("learn"), icon, {
+      source: practice?.list,
+      startAt: practice?.row,
+      games: () => [
+        {
+          rows,
+          startFen,
+          mySide,
+          opponent,
+          date: "Current game",
+          current: true,
+        },
+        ...archives,
+      ],
+      assign: (g, c) => {
+        if (g.current) {
+          mySide = c;
+          save();
+        } else {
+          g.mySide = c;
+          localStorage.setItem("archives", JSON.stringify(archives));
+        }
+      },
+      board: () => $("nav button:nth-child(2)").click(),
+    });
   render();
   window.scrollTo(0, 0);
 }
@@ -946,9 +1043,11 @@ id("flip").onclick = () => {
 id("run").onclick = () => {
   if (!live) return $("nav button").click();
   if (running) pause();
+  else if (!mySide && !rows.length) chooseSide(start);
   else start();
 };
 function undoMove(camera = false) {
+  stopVoice();
   if (!camera) closeFeed();
   clearTimeout(acceptedTimer);
   acceptedUntil = 0;
@@ -1554,6 +1653,7 @@ id("camera").onclick = () => {
     return;
   }
   if (!vision.active()) return openFeed();
+  if (!mySide && !rows.length) return chooseSide(() => id("camera").click());
   if (vision.start()) {
     paused = false;
     warning = "";
@@ -1585,6 +1685,7 @@ function endGame() {
 function archive(finished = false) {
   if (!rows.length && !result() && !finished) return;
   archives.unshift({
+    mySide,
     startFen,
     mode,
     opponent,
@@ -1636,16 +1737,19 @@ function modeCards(fresh) {
     "</div>"
   );
 }
-function changeMode(next, fresh, bot) {
+function changeMode(next, fresh, bot, seat) {
   if (fresh) {
     const reopen = vision.active();
     tick();
     archive();
     dlg.close();
-    load({ mode: next, opponent: bot });
+    load({ mode: next, opponent: bot, mySide: seat });
     if (reopen) openFeed();
   } else {
     applyMode(next, bot);
+    if (bot) mySide = bot.color === "b" ? "w" : "b";
+    else if (seat) mySide = seat;
+    if (!rows.length) flip = mySide === "b";
     selected = null;
     save();
     dlg.close();
@@ -1656,7 +1760,23 @@ function bindModes(fresh) {
   for (const button of dlg.querySelectorAll("[data-mode]")) {
     const next = button.dataset.mode;
     button.onclick = () => {
-      if (next !== "versus") return changeMode(next, fresh);
+      if (next !== "versus") {
+        if (fresh || (!rows.length && !mySide)) {
+          modal(
+            "Play as",
+            '<div class="seatPicker">' + sideOptions(null) + "</div>",
+          );
+          dlg
+            .querySelectorAll("[data-seat]")
+            .forEach(
+              (b) =>
+                (b.onclick = () =>
+                  changeMode(next, fresh, null, b.dataset.seat)),
+            );
+          return;
+        }
+        return changeMode(next, fresh);
+      }
       const keep = !fresh && !result();
       configure(
         modal,
@@ -1805,6 +1925,7 @@ id("settings").onclick = () => {
   id("change").innerHTML = icon(Timer, 18) + minutes + " + " + inc;
   id("change").ariaLabel = "Time control";
   top.append(id("new"), id("change"));
+  voicePanel(group("speechSettings", "Instructor voice", AudioLines), icon);
   const engine = group(
     "analysisOptions",
     "Analysis & indicators",
@@ -1961,7 +2082,7 @@ id("time").onclick = () => {
     localStorage.setItem("minutes", m);
     localStorage.setItem("inc", i);
     dlg.close();
-    load({ mode, opponent });
+    load({ mode, opponent, mySide: rows.length ? null : mySide });
   };
 };
 function review() {
@@ -2000,6 +2121,15 @@ function review() {
     mark,
     modal,
     title: view ? view.date : "Analysis",
+    practice: personalCount({
+      games: () => [view || { rows, mySide, opponent }],
+    })
+      ? (index) =>
+          switchPage(1, () => {
+            view = null;
+            show(3, { list, row: list[index] });
+          })
+      : null,
     active,
     complete,
     count: deepJob?.progress || 0,
@@ -2122,6 +2252,7 @@ function history(force = true) {
   );
 }
 window.suspendGame = () => {
+  stopVoice();
   if (
     id("sweepBody") ||
     id("waiting") ||
@@ -2472,7 +2603,12 @@ function editPosition(scan = null) {
     }
     archive();
     dlg.close();
-    load({ mode, opponent, startFen: fen });
+    load({
+      mode,
+      opponent,
+      mySide: rows.length ? null : mySide,
+      startFen: fen,
+    });
     reportScan?.(labels(game.board()));
     if (scan) openFeed();
     toast("Position saved");

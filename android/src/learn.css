@@ -485,3 +485,578 @@
     }
   }
 }
+#learn .studyPaths {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+#learn .studyPaths button {
+  min-height: 52px;
+  color: #f6f5ee;
+  background: #383832;
+  padding: 4px;
+  gap: 6px;
+  font-weight: 900;
+  line-height: 1.12;
+}
+#learn .studyPaths [data-openings] svg {
+  color: #c4e99a;
+}
+#learn .studyPaths [data-personal] svg {
+  color: #f3c567;
+}
+#learn .studyPaths strong {
+  border-radius: 10px;
+  padding: 3px 6px;
+  font-size: var(--caption);
+  font-weight: 900;
+  background: #55452c;
+  color: #fce0a1;
+}
+@container (min-width:540px) and (min-aspect-ratio:9/10) {
+  #learn .courseHome {
+    grid-template-rows: 1fr auto;
+  }
+  #learn .courseUnits {
+    grid-column: 2;
+    grid-row: 1/-1;
+  }
+  #learn .studyPaths {
+    grid-column: 1;
+    grid-row: 2;
+  }
+}
+@container (max-width:335px) {
+  #learn .studyPaths button {
+    font-size: 14px;
+  }
+}
+#learn .lessonSpace {
+  display: grid;
+  min-height: 0;
+  min-width: 0;
+  container-type: size;
+}
+#learn .lessonSpace .lessonGrid {
+  width: min(100cqw, 100cqh);
+}
+#learn .courseRibbon {
+  gap: 7px;
+  font-size: var(--caption);
+  padding: 10px;
+}
+#learn .courseRibbon b {
+  margin-right: auto;
+}
+#learn .courseRibbon span {
+  text-align: right;
+  color: #deddd4;
+}
+#learn .coursePrompt {
+  min-width: 0;
+}
+#learn .lessonLink {
+  gap: 6px;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0 9px;
+  background: #3c4231;
+  color: #cfeda1;
+  font-size: var(--caption);
+}
+#learn .lessonLink span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#learn .goal strong {
+  white-space: nowrap;
+}
+#learn .moveReasons {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  color: #deddd4;
+  font-size: var(--caption);
+  line-height: 1.24;
+  font-weight: 700;
+}
+#learn .moveReasons div {
+  display: flex;
+  gap: 6px;
+}
+#learn .moveReasons b {
+  color: #f6d89a;
+  font-weight: 900;
+}
+#learn .moveReasons img {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+#learn .moveReasons img[src^="b"] {
+  filter: drop-shadow(0 0 1px white);
+}
+#learn .reaction {
+  font-weight: 800;
+}
+@container (max-height:500px) {
+  #learn .coursePrompt:has(.moveReasons:not([hidden])) {
+    gap: 5px;
+  }
+  #learn .moveReasons {
+    gap: 3px;
+    line-height: 1.15;
+  }
+  #learn .courseTools .primary {
+    padding: 4px;
+  }
+  #learn .lessonLink {
+    min-height: 33px;
+  }
+}
+@container (min-width:540px) and (min-aspect-ratio:9/10) {
+  #learn .coursePrompt {
+    max-height: 100%;
+    align-content: center;
+  }
+  #learn .coursePrompt:has(.moveReasons:not([hidden])) {
+    gap: 7px;
+  }
+}
+/* Keep all six chapters and the additional study choices in reach. */
+@container (min-height:475px) {
+  #learn.home .courseHome {
+    height: min(100cqh - 50px, 945px);
+    grid-template-rows: clamp(96px, 21cqh, 207px) auto 1fr;
+  }
+  #learn.home .courseHero {
+    min-height: 0;
+  }
+  #learn.home .courseUnits {
+    grid-template-rows: repeat(6, 1fr);
+  }
+  #learn.home .courseUnit {
+    min-height: 44px;
+    padding-block: 4px;
+  }
+}
+@container (min-height:475px) and (max-height:637px) {
+  #learn.home .courseHome {
+    gap: 4px;
+  }
+  #learn.home .courseUnits {
+    gap: 4px;
+  }
+  #learn.home .courseBadge {
+    width: 34px;
+    height: 34px;
+  }
+  #learn.home .courseUnit {
+    grid-template-columns: 34px minmax(0, 1fr) auto 16px;
+  }
+  #learn.home .studyPaths button {
+    min-height: 44px;
+  }
+  #learn.home .courseHero {
+    padding: 4px 5%;
+    gap: 6px;
+  }
+  #learn.home .courseHero .primary {
+    min-height: 40px;
+  }
+}
+@container (min-width:540px) and (min-aspect-ratio:9/10) and (min-height:475px) {
+  #learn.home .courseHome {
+    grid-template-rows: 1fr auto;
+  }
+  #learn.home .courseHero {
+    padding: 22px;
+    gap: 18px;
+  }
+}
+#learn .lastPlayed img[src^="b"] {
+  filter: drop-shadow(0 0 1px white);
+}
+
+#learn .otherReplies {
+  color: #f6d89a;
+  font-size: var(--caption);
+  white-space: nowrap;
+  padding: 0 9px;
+  gap: 5px;
+}
+#learn .otherReplies + .primary {
+  font-size: var(--body);
+  padding: 4px;
+}
+#learn .ideaToggle {
+  display: none;
+  background: none;
+  min-height: 42px;
+  width: 42px;
+  color: #edcf87;
+  padding: 0;
+  flex: none;
+}
+#learn .ideaToggle[aria-pressed="true"] {
+  background: #52472c;
+}
+/* Illustrated lesson trail */
+#learn .chapterScene {
+  display: grid;
+  gap: 12px;
+  height: min(100cqh - 52px, 932px);
+  grid-template-rows: clamp(128px, 24cqh, 204px) 1fr;
+}
+#learn .chapterCard {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 17px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 12px 5%;
+  gap: 10px;
+  background: radial-gradient(
+    circle at 75% 55%,
+    #7d9554,
+    #435936 45%,
+    #34402b 90%
+  );
+}
+#learn .chapterCard span {
+  color: #cef69e;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--caption);
+  font-weight: 900;
+}
+#learn .chapterCard b {
+  font-weight: 900;
+  font-size: clamp(17px, 5.6cqw, 26px);
+  max-width: 54%;
+  line-height: 1.07;
+  letter-spacing: -0.4px;
+}
+#learn .chapterCard button {
+  min-width: 37%;
+  min-height: 42px;
+}
+#learn .vignette {
+  position: absolute;
+  width: 55%;
+  aspect-ratio: 1;
+  right: -6%;
+  bottom: -18%;
+  z-index: -1;
+}
+#learn .vignette div {
+  position: absolute;
+  inset: 30% -15% -40% 4%;
+  transform: rotateX(57deg) rotateZ(-34deg);
+  background: repeating-conic-gradient(#ded39e 0 25%, #849950 0 50%) 0 0/40% 40%;
+  box-shadow: -7px 9px #544932;
+}
+#learn .vignette svg {
+  position: absolute;
+  bottom: 32%;
+  left: -3%;
+  width: 39%;
+  filter: drop-shadow(0 5px 2px #201d1a70);
+}
+#learn .vignette svg:nth-child(3) {
+  width: 53%;
+  left: 19%;
+  bottom: 22%;
+  z-index: 1;
+}
+#learn .vignette svg:last-child {
+  width: 39%;
+  left: 53%;
+  bottom: 40%;
+}
+#learn.chapter .lessonList {
+  gap: 0;
+  grid-template-rows: repeat(6, 1fr);
+}
+#learn.chapter .lessonRow {
+  position: relative;
+  isolation: isolate;
+  background: none;
+  grid-template-columns: 32px auto minmax(0, 1fr) max-content 14px;
+  padding: 3px 6px;
+  gap: clamp(5px, 2.6cqw, 16px);
+  min-height: 53px;
+}
+#learn.chapter .lessonRow::before {
+  content: "";
+  position: absolute;
+  left: 21px;
+  width: 3px;
+  background: #49493f;
+  z-index: -1;
+  inset-block: 0;
+}
+#learn.chapter .lessonRow:first-child::before {
+  top: 50%;
+}
+#learn.chapter .lessonRow:last-child::before {
+  bottom: 50%;
+}
+#learn.chapter .lessonRow > span:first-child {
+  height: 32px;
+  width: 32px;
+  font-size: var(--caption);
+  box-shadow: 0 0 0 5px #242320;
+}
+#learn.chapter .lessonRow.upNext > span:first-child {
+  background: #9cd35a;
+  color: #26381c;
+}
+#learn.chapter .lessonRow.upNext svg:first-child {
+  fill: currentColor;
+}
+#learn.chapter .lessonRow.upNext b {
+  color: #bce987;
+}
+#learn.chapter .lessonRow > svg {
+  grid-column: 5;
+}
+#learn.chapter .lessonRow b {
+  line-height: 1.1;
+  min-width: 0;
+}
+#learn.chapter .lessonRow small {
+  display: block;
+  color: var(--muted);
+  font-weight: 700;
+  font-size: var(--caption);
+}
+#learn.chapter .lessonRow b small {
+  margin-top: 5px;
+}
+#learn .sketch,
+#learn.chapter .lessonRow .sketch {
+  background: repeating-conic-gradient(#e9e6c1 0 25%, #819d55 0 50%) 0 0/40% 40%;
+  display: grid;
+  flex: none;
+  grid-template-columns: repeat(5, 1fr);
+  grid-template-rows: repeat(5, 1fr);
+  width: clamp(64px, 11cqh, 86px);
+  aspect-ratio: 1;
+  height: auto;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 8px;
+}
+#learn.chapter .lessonRow .sketch {
+  width: clamp(43px, 8cqh, 68px);
+}
+#learn .sketch img,
+#learn.chapter .lessonRow .sketch img {
+  width: 100%;
+  height: auto;
+  z-index: 1;
+}
+#learn .sketch i {
+  width: 46%;
+  height: 46%;
+  border-radius: 50%;
+  background: #344222a8;
+}
+#learn .sketch .threat {
+  width: 100%;
+  height: 100%;
+  background: #f4ae59;
+  border-radius: 0;
+}
+#learn.lesson .playPath {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: clamp(6px, 1.8cqh, 17px);
+}
+#learn .goalStrip {
+  display: grid;
+  gap: 8px;
+  align-content: center;
+}
+#learn .goalStrip .goal {
+  font-size: var(--body);
+}
+#learn .goalStrip .lessonLink {
+  background: none;
+  min-height: 36px;
+  padding: 0 3px;
+}
+#learn .goalStrip .goal img {
+  width: 28px;
+  height: 28px;
+}
+#learn.lesson .coursePrompt {
+  gap: clamp(8px, 1.8cqh, 18px);
+  padding: 0 0 6px;
+}
+#learn.lesson .reaction {
+  font-weight: 850;
+  font-size: var(--label);
+  line-height: 1.23;
+  min-height: 2.46em;
+}
+#learn .reaction u {
+  color: #f5ce7e;
+  text-underline-offset: 3px;
+  text-decoration-style: dashed;
+  text-decoration-thickness: 1px;
+}
+#learn .coachIdea,
+#learn.lesson .moveReasons {
+  border-radius: 14px;
+  background: linear-gradient(105deg, #383933, #302f2a);
+  padding: 12px;
+}
+#learn .coachIdea {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  font-size: clamp(14px, 3.8cqw, 16px);
+  font-weight: 700;
+  color: #e3e1d8;
+  line-height: 1.26;
+}
+#learn .coachIdea b {
+  color: #f4d28b;
+  display: block;
+  font-weight: 900;
+  font-size: var(--body);
+  margin-bottom: 4px;
+}
+#learn .courseTools .hint {
+  min-width: 32%;
+  min-height: 46px;
+  background: #484031;
+  color: #ffda8b;
+}
+#learn .courseTools .otherReplies {
+  background: transparent;
+  color: #c7e9a1;
+  padding: 0 4px;
+}
+@container (max-width:335px) {
+  #learn.chapter .lessonRow > small {
+    display: none;
+  }
+  #learn.chapter .lessonRow {
+    grid-template-columns: 32px auto minmax(0, 1fr) 0 13px;
+  }
+  #learn .goalStrip .lessonLink span {
+    max-width: 76px;
+  }
+}
+@container (max-height:605px) {
+  #learn .chapterScene {
+    gap: 6px;
+    grid-template-rows: 117px 1fr;
+  }
+  #learn .chapterCard {
+    gap: 6px;
+  }
+  #learn .chapterCard b {
+    font-size: 17px;
+  }
+  #learn.lesson .reaction {
+    font-size: 15px;
+    min-height: 2.5em;
+  }
+  #learn.lesson .playPath,
+  #learn.lesson .coursePrompt,
+  .goalStrip {
+    gap: 5px;
+  }
+  #learn.lesson .coursePrompt {
+    padding: 0;
+  }
+  #learn.lesson .moveReasons {
+    padding: 6px;
+  }
+}
+@container (max-height:605px) and (max-width:539px), (max-height:364px) {
+  #learn .playPath:not(.readTip) .coachIdea {
+    display: none;
+  }
+  #learn:has(.coachIdea:not([hidden])) .ideaToggle {
+    display: grid;
+    place-items: center;
+  }
+  #learn .readTip .coachIdea {
+    padding: 6px;
+    gap: 8px;
+    font-size: 13px;
+  }
+  #learn .readTip .reaction {
+    display: none;
+  }
+}
+@container (min-width:540px) and (min-aspect-ratio:9/10) {
+  #learn .chapterScene {
+    grid-template-columns: 0.85fr 1.15fr;
+    grid-template-rows: 1fr;
+  }
+  #learn .chapterCard {
+    justify-content: flex-start;
+    padding: 8%;
+  }
+  #learn .chapterCard b {
+    max-width: 100%;
+  }
+  #learn .vignette {
+    width: 105%;
+    bottom: -9%;
+  }
+  #learn.lesson .playPath {
+    grid-template-rows: auto 1fr;
+    grid-template-columns: minmax(0, 1fr) 40%;
+  }
+  #learn.lesson .lessonSpace {
+    grid-area: 1/1/3/2;
+  }
+  #learn .goalStrip {
+    grid-area: 1/2;
+  }
+  #learn.lesson .coursePrompt {
+    grid-area: 2/2;
+    align-self: stretch;
+    align-content: center;
+  }
+  #learn .goalStrip .lessonLink span {
+    max-width: 87px;
+  }
+  #learn .goalStrip .goal {
+    gap: 4px;
+  }
+  #learn.chapter .lessonRow {
+    gap: 7px;
+  }
+  #learn.chapter .lessonRow > small {
+    display: none;
+  }
+  #learn.chapter .lessonRow {
+    grid-template-columns: 32px auto minmax(0, 1fr) 0 13px;
+  }
+}
+@container (min-width:540px) and (max-height:385px) {
+  #learn .vignette {
+    width: 67%;
+  }
+  #learn .chapterCard b {
+    max-width: 70%;
+  }
+  #learn .goalStrip {
+    gap: 3px;
+  }
+  #learn .goalStrip .lessonLink span {
+    display: none;
+  }
+}

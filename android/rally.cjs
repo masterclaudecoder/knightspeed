@@ -162,6 +162,7 @@ async function checkFaintPair() {
     p.setDefaultTimeout(5000);
     p.on("pageerror", console.error);
     await p.goto("http://127.0.0.1:3123");
+    await p.click("#seats [data-seat=w]");
     const game = new (require("chess.js").Chess)();
     await p.evaluate(() => {
       const c = document.createElement("canvas");

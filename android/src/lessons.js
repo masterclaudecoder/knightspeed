@@ -1,5 +1,53 @@
 import { Chess } from "chess.js";
 
+// A reference is an earlier solved example the learner can revisit without
+// losing their current board. Keep IDs stable across lesson revisions.
+const buildsOn = {
+  knight: "pawns",
+  bishop: "pawns",
+  rook: "bishop",
+  queen: "rook",
+  king: "rook",
+  capture: "queen",
+  block: "capture",
+  castle: "king",
+  pass: "pawns",
+  crown: "pass",
+  under: "knight",
+  italian: "knight",
+  spanish: "castle",
+  gambit: "bishop",
+  sicilian: "gambit",
+  caro: "sicilian",
+  french: "caro",
+  fork: "under",
+  pin: "gambit",
+  skewer: "pin",
+  discover: "skewer",
+  guard: "spanish",
+  double: "discover",
+  backrank: "block",
+  support: "king",
+  ladder: "backrank",
+  battery: "ladder",
+  smother: "fork",
+  legal: "double",
+  race: "crown",
+  catch: "race",
+  behind: "catch",
+  opposition: "king",
+  break: "guard",
+  avoid: "under",
+};
+export const levels = [
+  "Beginner",
+  "Beginner",
+  "Intermediate",
+  "Intermediate",
+  "Advanced",
+  "Advanced",
+];
+
 // Each line starts on the student's turn. Even-indexed plies are played by
 // the student. The intervening replies illustrate one specific continuation.
 export const chapters = [
@@ -39,7 +87,7 @@ export const lessons = [
     "Pawn steps",
     "",
     "e4 d5 exd5",
-    "Push the king’s pawn two squares.|Capture the pawn on d5.",
+    "Pawns can start two steps forward. Move the pawn in front of your king.|Pawns take diagonally. Capture the pawn on d5.",
     "Pawns advance straight and capture diagonally.",
   ),
   lesson(
@@ -47,15 +95,15 @@ export const lessons = [
     "Leap the line",
     "e4 e5",
     "Nf3",
-    "Jump a knight out to attack e5.",
-    "Knights jump over pieces in an L shape.",
+    "Knights jump two squares, then one sideways. Attack the pawn on e5.",
+    "From f3, the knight attacks the center on e5.",
   ),
   lesson(
     "bishop",
     "Open diagonal",
     ["Kg1 Bc1 Pe4", "Kg8 Rg5"],
     "Bxg5",
-    "Take the rook with your bishop.",
+    "A bishop slides diagonally. Take the rook.",
     "Bishops stay on one square color.",
   ),
   lesson(
@@ -63,15 +111,15 @@ export const lessons = [
     "Down the file",
     ["Kg1 Ra1", "Kh8 Ra6"],
     "Rxa6",
-    "Take the rook on the a-file.",
-    "Rooks slide along files and ranks.",
+    "A rook moves straight. Take the rook on the left.",
+    "A column is a file. A row is a rank.",
   ),
   lesson(
     "queen",
     "Change direction",
     ["Kg1 Qd1", "Kg8 Rd6 Bg3"],
     "Qxd6 Kf7 Qxg3",
-    "Take the rook up the file.|Now take the bishop diagonally.",
+    "A queen can move like a rook. Take the rook up the file.|Now take the bishop diagonally.",
     "A queen combines rook and bishop moves.",
   ),
   lesson(
@@ -79,7 +127,7 @@ export const lessons = [
     "Find safety",
     ["Ke1", "Ka8 Re8 Rd8"],
     "Kf2",
-    "Escape check onto the second rank.",
+    "Your king is attacked. Step one square to safety on rank two.",
     "The rooks cover the d-file and e-file.",
   ),
   lesson(
@@ -87,7 +135,7 @@ export const lessons = [
     "Capture the checker",
     ["Kg1 Qc1", "Kg8 Qc5"],
     "Qxc5",
-    "Stop the check by taking the attacker.",
+    "Running is one escape. This time take the piece checking your king.",
     "The white queen controls the c-file.",
   ),
   lesson(
@@ -96,7 +144,7 @@ export const lessons = [
     ["Kh1 Rf2", "Ke8 Rh8"],
     "Rh2 Rxh2+ Kxh2",
     "Block the check with your rook.|Recapture with the king.",
-    "You can block a long-range attack.",
+    "To escape check, move the king, capture or block.",
   ),
   lesson(
     "castle",
@@ -127,7 +175,7 @@ export const lessons = [
     "A surprise knight",
     ["Kg1 Pe7", "Kf6 Rd6"],
     "e8=N+ Kf7 Nxd6+",
-    "Promote with a fork on king and rook.|Now take the rook.",
+    "Promote to attack both king and rook. That’s a fork.|Now take the rook.",
     "Only a knight could attack both targets.",
   ),
   lesson(
@@ -151,7 +199,7 @@ export const lessons = [
     "Queen’s Gambit",
     "",
     "d4 d5 c4 e6 Nc3 Nf6 Bg5",
-    "Start with the queen’s pawn two squares.|Offer the c-pawn to challenge d5.|Attack d5 with a knight.|Pin Black’s knight to the queen.",
+    "Start with the queen’s pawn two squares.|Offer the c-pawn to challenge d5.|Attack d5 with a knight.|Aim your bishop through the knight at the queen. That’s a pin.",
     "Your c-pawn challenges Black’s center.",
   ),
   lesson(
@@ -191,7 +239,7 @@ export const lessons = [
     "Absolute pin",
     ["Kg1 Bc4", "Ke8 Nd7"],
     "Bb5",
-    "Pin the knight to the king.",
+    "In the Queen’s Gambit you pinned to a queen. Pin the knight to a king.",
     "Moving the knight would expose its own king.",
   ),
   lesson(
@@ -199,7 +247,7 @@ export const lessons = [
     "Rook skewer",
     ["Kg1 Ra1", "Kd6 Qh6"],
     "Ra6+ Kd5 Rxh6",
-    "Check along the queen’s rank.|Take the queen behind the king.",
+    "Reverse the pin. Check the king with the queen behind it.|Take the queen behind the king.",
     "The king moved out of the rook’s path.",
   ),
   lesson(
@@ -207,7 +255,7 @@ export const lessons = [
     "Discovered check",
     ["Kg1 Rd1 Nd4", "Kd8 Qf4"],
     "Ne2+ Kc8 Nxf4",
-    "Jump to rank two to uncover a check and attack the queen.|Win the queen.",
+    "Free the rook’s line and attack the queen with a jump to rank two.|Win the queen.",
     "The rook gives check while the knight attacks.",
   ),
   lesson(
@@ -223,7 +271,7 @@ export const lessons = [
     "Double check",
     ["Kg1 Re1 Ne6", "Ke8 Ra8"],
     "Nc7+ Kd7 Nxa8",
-    "Give two checks at once and threaten the rook.|Take the rook.",
+    "Uncover the rook’s check. Make the knight check too and attack the rook.|Take the rook.",
     "Only a king move can answer double check.",
   ),
   lesson(
@@ -231,7 +279,7 @@ export const lessons = [
     "Back rank",
     ["Kg1 Re1", "Kg8 Pf7 Pg7 Ph7"],
     "Re8#",
-    "Trap the king behind its pawns. Mate in one.",
+    "No block, capture or escape means mate. Find it in one move.",
     "The pawns block every escape to the seventh rank.",
   ),
   lesson(
@@ -239,7 +287,7 @@ export const lessons = [
     "Royal teamwork",
     ["Kf6 Qg1", "Kh8"],
     "Qg7#",
-    "Mate with the queen beside the king.",
+    "Use your king to guard the queen as she gives mate.",
     "Your king protects the queen on g7.",
   ),
   lesson(
@@ -247,7 +295,7 @@ export const lessons = [
     "Ladder mate",
     ["Kg1 Rb7 Rc1", "Kh8"],
     "Rc8#",
-    "One rook seals rank seven. Finish with the other.",
+    "One rook holds rank seven. Mate with the other.",
     "The rooks control two adjacent ranks.",
   ),
   lesson(
@@ -256,14 +304,14 @@ export const lessons = [
     ["Kg1 Re1 Qe2", "Kg8 Ra8 Pf7 Pg7 Ph7"],
     "Qe8+ Rxe8 Rxe8#",
     "Sacrifice the queen on the back rank.|Finish with your rook.",
-    "The rook followed the queen up the e-file.",
+    "Both pieces attacked e8, so the rook could finish the job.",
   ),
   lesson(
     "smother",
     "Smothered mate",
     ["Ka1 Qc4 Nh6", "Kh8 Rf8 Pg7 Ph7"],
     "Qg8+ Rxg8 Nf7#",
-    "Force the rook onto the king’s escape square.|Find the knight mate.",
+    "Force the rook onto its king’s last escape square with a sacrifice.|The king is boxed in. Which piece can jump over the wall?",
     "Black’s own pieces trap the king.",
   ),
   lesson(
@@ -271,7 +319,7 @@ export const lessons = [
     "Légal’s trap",
     "e4 e5 Nf3 d6 Bc4 Bg4 Nc3 g6",
     "Nxe5 Bxd1 Bxf7+ Ke7 Nd5#",
-    "Offer your queen by taking e5.|Black took the bait. Give check on f7.|Finish with the c3 knight.",
+    "A knight is pinned to the queen. Take e5 anyway to set a trap.|Black took the bait. Give check on f7.|Finish with the c3 knight.",
     "Both knights and the bishop seal the net.",
   ),
   lesson(
@@ -279,16 +327,16 @@ export const lessons = [
     "Beat the king",
     ["Ka1 Pa5", "Ke5"],
     "a6 Kd5 a7 Kc6 a8=Q+",
-    "Race up the a-file before the king catches you.|Keep going. The king is still too far away.|Promote with check.",
-    "The king started outside the pawn’s square.",
+    "Can the king reach a8 first? Start the race with your pawn.|Keep going. The king is still too far away.|Promote with check.",
+    "The pawn needed three moves. The king needed four.",
   ),
   lesson(
     "catch",
     "Catch the runner",
     ["Kd4", "Kh8 Pa4"],
     "Kc3 a3 Kb3 a2 Kxa2",
-    "Step diagonally toward a1 to catch the pawn.|Get beside the pawn on rank three.|Take the pawn to draw.",
-    "Moving diagonally brought your king into the pawn’s square.",
+    "Now you’re chasing. Step diagonally toward a1 to catch the pawn.|Get beside the pawn on rank three.|Take the pawn to draw.",
+    "One diagonal step closed the gap in both directions.",
   ),
   lesson(
     "behind",
@@ -303,7 +351,7 @@ export const lessons = [
     "Opposition",
     ["Ke4 Pe3", "Ke7"],
     "Ke5 Kd7 Kf6",
-    "Face the king with one square between you.|Outflank the king on the f-file.",
+    "Take the opposition. Face the king with one square between you.|Outflank the king on the f-file.",
     "Black had to give way. Your king can lead the pawn.",
   ),
   lesson(
@@ -311,7 +359,7 @@ export const lessons = [
     "Breakthrough",
     ["Ka1 Pf5 Pg5 Ph5", "Ka7 Pf7 Pg7 Ph7"],
     "g6 fxg6 h6 gxh6 f6",
-    "Offer the middle pawn to pull a defender away.|Give up the h-pawn to divert the g-pawn.|Push the newly passed pawn.",
+    "Apply the idea of removing a guard. Offer your middle pawn.|Give up the h-pawn to divert the g-pawn.|Push the newly passed pawn.",
     "Two sacrifices cleared the path for the f-pawn.",
   ),
   lesson(
@@ -319,11 +367,12 @@ export const lessons = [
     "Avoid stalemate",
     ["Kc6 Pc7", "Ka7"],
     "c8=R",
-    "A queen draws. Promote to a winning piece.",
+    "With no legal move and no check, Black draws. Choose a winning promotion.",
     "A rook leaves a6 open. A queen would cover it.",
   ),
 ].map((t, index) => ({
   ...t,
+  prerequisite: buildsOn[t.id],
   chapter: Math.floor(index / 6),
   line: t.line.split(" "),
 }));

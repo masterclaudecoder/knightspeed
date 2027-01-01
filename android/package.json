@@ -1,10 +1,10 @@
 {
   "name": "knightspeed",
-  "version": "3.5.0",
+  "version": "3.6.0",
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node tracking.cjs && node lattice.cjs && node classifier.cjs && node test.cjs && node camera.cjs && node far.cjs && node far.cjs --h1 && node far.cjs --h1 --bot && node rally.cjs && node motion.cjs && node wood.cjs && node rotation.cjs && node sizes.cjs && node sound.cjs && node gestures.cjs && node cloud-ui.cjs && node opponent.cjs && node notation.cjs && node review.cjs && node learn.cjs",
+    "test": "node tracking.cjs && node lattice.cjs && node classifier.cjs && node test.cjs && node camera.cjs && node far.cjs && node far.cjs --h1 && node far.cjs --h1 --bot && node rally.cjs && node motion.cjs && node wood.cjs && node rotation.cjs && node sizes.cjs && node sound.cjs && node gestures.cjs && node cloud-ui.cjs && node opponent.cjs && node notation.cjs && node review.cjs && node learn.cjs && node openings.cjs && node personal.cjs && node voice.cjs",
     "build": "bash build.sh",
     "web": "bash web.sh"
   },
@@ -13,10 +13,12 @@
   "license": "GPL-3.0-only",
   "type": "commonjs",
   "dependencies": {
+    "@diffusionstudio/piper-wasm": "1.0.0",
     "@fontsource-variable/nunito-sans": "^6.0.2",
     "chess.js": "^1.4.0",
     "esbuild": "^0.28.2",
     "lucide": "^1.98.0",
+    "onnxruntime-web": "1.18.0",
     "stockfish": "19.0.2"
   },
   "devDependencies": {

@@ -26,6 +26,7 @@ const { chromium } = require("playwright"),
     });
     const heard = () => p.evaluate(() => window.heard);
     await p.goto("http://127.0.0.1:3123");
+    await p.click("#seats [data-seat=w]");
     await p.tap("nav button:nth-child(2)");
     await p.tap("[data-s=e2]");
     await p.tap("[data-s=e4]");
@@ -67,6 +68,7 @@ const { chromium } = require("playwright"),
             : [{ x: btn.x + 40, y: btn.y + 15 - offset }],
       });
     assert.deepEqual(await heard(), []);
+    await p.waitForTimeout(500); // Let touch scrolling settle before the next tap.
     await p.tap("#change");
     await p.tap("#close");
     await p.tap("#settings");

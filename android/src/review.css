@@ -579,3 +579,18 @@ dialog:has(.inspect) > h2 {
     width: 37px;
   }
 }
+#practiceGame {
+  margin-left: auto;
+  background: #373632;
+  color: #f0d7a4;
+  padding: 0 12px;
+  min-width: 44px;
+  min-height: 44px;
+  gap: 6px;
+  font-size: var(--caption);
+}
+@container (max-width:455px) {
+  #practiceGame span {
+    display: none;
+  }
+}

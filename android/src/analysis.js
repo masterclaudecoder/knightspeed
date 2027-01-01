@@ -1,3 +1,4 @@
+import { GraduationCap } from "lucide";
 import { drawLine } from "./arrows";
 import { enter } from "./motion";
 import { estimate } from "./rating";
@@ -122,7 +123,7 @@ function follow(fen, line) {
   }
   return out;
 }
-function idea(m) {
+export function idea(m) {
   const b = new Chess(m.after),
     own = m.color,
     enemy = b.turn();
@@ -835,6 +836,7 @@ export function boardReview({
   count,
   legend,
   chooseGrade,
+  practice,
 }) {
   const root = at("review"),
     t = timeline(list, fen);
@@ -843,7 +845,7 @@ export function boardReview({
     resize?.disconnect();
     root.timeline = t;
     root.innerHTML =
-      '<div class="reviewHeader"><h2></h2><button id="deepReview" class="reviewAction"></button></div><div class="reviewTabs">' +
+      '<div class="reviewHeader"><h2></h2><button id="practiceGame" aria-label="Practice this game"></button><button id="deepReview" class="reviewAction"></button></div><div class="reviewTabs">' +
       panes
         .map(
           ([key, label, glyph]) =>
@@ -870,6 +872,10 @@ export function boardReview({
     resize.observe(at("pageRows"));
   }
   root.querySelector(".reviewHeader h2").textContent = title;
+  const practiceBtn = at("practiceGame");
+  practiceBtn.hidden = !practice;
+  practiceBtn.innerHTML = icon(GraduationCap, 20) + "<span>Practice</span>";
+  practiceBtn.onclick = () => practice?.(t.index);
   const engine = at("deepReview");
   engine.innerHTML = active
     ? icon(CirclePause, 17) +

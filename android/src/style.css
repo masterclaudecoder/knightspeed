@@ -2940,3 +2940,58 @@ nav button {
     max-width: 170px;
   }
 }
+.seatPicker,
+.teacher {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.seatPicker {
+  flex: 1;
+}
+.seatPicker > span {
+  padding: 0 6px;
+  font-size: var(--caption);
+  color: var(--muted);
+}
+.seatPicker button {
+  flex: 1;
+  min-width: 0;
+  padding: 0 4px;
+  gap: 5px;
+  min-height: 44px;
+}
+.seatPicker [aria-pressed="true"] {
+  color: #dbf8c0;
+  background: #435331;
+}
+.seatPicker img {
+  height: 20px;
+  width: 20px;
+}
+dialog .seatPicker {
+  padding-top: 12px;
+}
+dialog .seatPicker button {
+  min-height: 58px;
+}
+.teacher {
+  justify-content: space-between;
+  margin: 9px 0;
+}
+.teacher button {
+  gap: 7px;
+  font-size: 14px;
+  min-height: 43px;
+  padding: 0 14px;
+  color: #c2ea98;
+  background: #414b33;
+}
+.teacher small {
+  display: block;
+}
+#speechLevel {
+  width: 53%;
+  accent-color: var(--green);
+}

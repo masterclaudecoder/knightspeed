@@ -1,10 +1,12 @@
-# Knightspeed 3.5
+# Knightspeed 3.6
 
 Android 8 or later with an up-to-date Android System WebView. The APK is signed with a local development key. No account or network is required. Games stay on the device unless you explicitly save a replay. Clearing app storage removes local copies.
 
 This release uses the original Astra Android identity and signing key. Install Knightspeed.apk as an update. Android may override the portrait request on a large display or in multi-window mode. The layout also adapts to these window sizes.
 
 ## Standard, Suggest and Versus
+
+Choose White or Black before the first move. Knightspeed saves your color with the game. In Versus, choose the side you will play against the computer.
 
 Open Settings and select Modes to change the current game without resetting the pieces or clocks. New game starts from the opening position. Standard is two-player chess without live suggestions. Suggest shows a best move for both colors. Use this for training with everyone’s consent. Versus guides you through the computer’s move with an arrow. Place its piece on the real board or tap its instruction on the digital Board with tracking stopped. The computer clock holds during placement. The guide checks the instructed move first. Switch back to Standard at any time.
 
@@ -13,6 +15,20 @@ The opponent uses a separate offline Stockfish 19 Lite worker. Stockfish accepts
 ## Learn
 
 Learn offers 36 offline exercises in six chapters. Try piece movement, special moves, openings with both colors, tactical ideas, checkmates and endgames. Tap or drag a piece on the practice board. Ask for a hint to find the starting square, then ask again for the move. Practice revisits difficult exercises. Progress stays on this device. Lessons have their own positions and leave your current game and clocks intact.
+
+The chapter trail previews each concept with a miniature diagram. The small boards illustrate the idea on a separate position. Play on the large board. On a compact display, tap the book icon to see the tip. Use the link beside your turn to revisit the earlier example and go back to resume your position.
+
+### Openings
+
+Learn → Openings contains six openings and three traps with 24 lines. Play a suggested move to read the reason, switch variations by name or enter another legal move directly on the board. Stockfish can offer a continuation outside the prepared lines. Save favorites, set your practice color and start a drill. The authored lines teach plans and illustrative replies. They do not cover every response or claim an advantage against perfect defense.
+
+### My games
+
+Learn → My games builds drills locally from current and saved positions. Use Select games to identify your side in an older game. An analyzed move can qualify if the engine preferred another move and recorded a miss, mistake, blunder or loss of at least 75 centipawns. This excludes the computer’s moves. Reanalyze a game if scores are missing. Compare your move, the reply when available and the stronger move. Related lesson takes you to the matching course concept. Unassisted successes space the next practice dates farther apart. These examples depend on the depth and accuracy of the saved analysis.
+
+### Instructor voice
+
+Settings → Instructor voice has a Listen button and independent Lessons and Games switches. Both start off. The included Northern English male voice runs locally using Piper and ONNX Runtime. It needs a recent Android System WebView with WebAssembly SIMD and sufficient memory. The first phrase takes time to load. Speech does not require the microphone, a system voice pack or an account. See NOTICE for the voice license and attribution.
 
 ## Analysis
 
@@ -132,7 +148,9 @@ See [recording trials and rating evaluation](training/validation.md) for measure
 
 ## Build and test
 
-Install Node.js, Java 21, zip, Android platform 35, Android build tools 35.0.0 and Eclipse ECJ 3.38.0. Set BUILD_TOOLS to the build tools directory, ANDROID_JAR to the platform android.jar file and ECJ to the compiler jar. Run npm ci and npm run build. A local test key is created in out. Keep it to install later builds over this one.
+Install curl, sha256sum, Node.js, Java 21, zip, Android platform 35, Android build tools 35.0.0 and Eclipse ECJ 3.38.0. Set BUILD_TOOLS to the build tools directory, ANDROID_JAR to the platform android.jar file and ECJ to the compiler jar. Run npm ci and npm run build. A local test key is created in out. Keep it to install later builds over this one.
+
+The first web build fetches the pinned Northern English voice model from Hugging Face and verifies the SHA-256 digest in voice-assets.sh. Later builds reuse out/northern.onnx. The APK includes the voice and both chess engines.
 
 For browser tests run npm run web and serve www on localhost port 3123 with python -m http.server 3123 -d www --bind 127.0.0.1. Run npm test in a second terminal with Chromium at /usr/bin/chromium. Tests use the same web assets as the APK and a synthetic video stream. They do not test Android permission handling or real hardware.
 

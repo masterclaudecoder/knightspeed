@@ -763,6 +763,27 @@ async function reports(admin, key) {
 function changes() {
   const versions = [
     [
+      "3.6",
+      [
+        "Illustrated learning paths for all 36 lessons",
+        "Personal practice from mistakes in your own games",
+        "24 opening and trap lines with move explanations",
+        "Saved openings and mixed drills for either color",
+        "Optional offline Northern English voice for lessons and games"
+      ],
+      [
+        "Crowded lesson controls on small screens"
+      ],
+      [
+        "Choose your side before play so practice focuses on your moves",
+        "Open a game’s practice positions directly from Analysis",
+        "Opening drills group color selection with Start drill"
+      ],
+      [
+        "Number-only lesson buttons"
+      ]
+    ],
+    [
       "3.5",
       [
         "36 interactive lessons from first moves to endgames",

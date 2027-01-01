@@ -162,7 +162,7 @@ public class Main extends Activity implements SensorEventListener {
     String u=r.getUrl().toString();
     if(u.startsWith(origin)) try{
      String n=r.getUrl().getPath().substring(1);
-     String type=n.endsWith(".js")?"application/javascript":n.endsWith(".wasm")?"application/wasm":n.endsWith(".png")?"image/png":n.endsWith(".woff2")?"font/woff2":n.endsWith(".css")?"text/css":"text/html";
+     String type=(n.endsWith(".onnx")||n.endsWith(".data"))?"application/octet-stream":n.endsWith(".js")?"application/javascript":n.endsWith(".wasm")?"application/wasm":n.endsWith(".png")?"image/png":n.endsWith(".woff2")?"font/woff2":n.endsWith(".css")?"text/css":"text/html";
      return new WebResourceResponse(type,null,getAssets().open(n));
     }catch(Exception e){}
     return new WebResourceResponse("text/plain","UTF-8",null);

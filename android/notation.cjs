@@ -12,6 +12,7 @@ const { buildSync } = require("esbuild");
     const errors = [];
     p.on("pageerror", (e) => errors.push(e.message));
     await p.goto("http://127.0.0.1:3123");
+    await p.click("#seats [data-seat=w]");
     await p.addScriptTag({
       content: buildSync({
         entryPoints: ["src/notation.js"],

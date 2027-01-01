@@ -10,6 +10,7 @@ const { chromium } = require("playwright"),
     p.setDefaultTimeout(5000);
     p.on("pageerror", console.error);
     await p.goto("http://127.0.0.1:3123");
+    await p.click("#seats [data-seat=w]");
     await p.screenshot({ path: "preview22.png" });
     await p.evaluate(() => {
       const c = document.createElement("canvas");

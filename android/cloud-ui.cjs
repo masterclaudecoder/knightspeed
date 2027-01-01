@@ -24,6 +24,7 @@ const { chromium } = require("playwright"),
       };
     });
     await p.goto("http://127.0.0.1:3123");
+    await p.click("#seats [data-seat=w]");
     const click = (s) => p.click(s);
     const settings = async () => {
       await click("#settings");

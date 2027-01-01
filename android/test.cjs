@@ -11,6 +11,7 @@ const { chromium } = require("playwright"),
     p.on("pageerror", console.error);
     p.on("console", (m) => console.log(m.text()));
     await p.goto("http://127.0.0.1:3123");
+    await p.click("#seats [data-seat=w]");
     await p.waitForTimeout(500);
     const engine = await p.evaluate(
       () =>
@@ -75,6 +76,7 @@ const { chromium } = require("playwright"),
     await p.click("#time");
     await p.click('[data-m="3"]');
     await p.click("dialog .primary");
+    await p.click("#seats [data-seat=w]");
     for (const san of ["f2f3", "e7e5", "g2g4", "d8h4"])
       await move(san.slice(0, 2), san.slice(2));
     await p.waitForSelector(".square .mark");
@@ -124,6 +126,7 @@ const { chromium } = require("playwright"),
     await p.click("#analysisOptions summary");
     await p.click("#new");
     await p.click("dialog .primary");
+    await p.click("dialog [data-seat=w]");
     await p.click("nav button:nth-child(2)");
     await move("d2", "d4");
     await p.waitForFunction(

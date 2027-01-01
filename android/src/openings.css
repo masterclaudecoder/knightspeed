@@ -1,0 +1,382 @@
+#learn .openingTabs,
+#learn .bookChoices,
+#learn .bookTools {
+  display: flex;
+  gap: 7px;
+}
+#learn .openingTabs {
+  padding: 4px;
+  background: #191a16;
+  border-radius: 14px;
+}
+#learn .openingTabs button {
+  min-width: 0;
+  padding: 0 6px;
+  color: var(--muted);
+  flex: 1;
+  background: transparent;
+  gap: 6px;
+}
+#learn .openingTabs button[aria-pressed="true"] {
+  background: #404d30;
+  color: #c9efa1;
+}
+#learn .bookRows {
+  margin: 12px 0;
+  display: grid;
+  gap: 7px;
+}
+#learn .bookRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 48px;
+  align-items: center;
+  background: linear-gradient(95deg, #35352f, #2e2e29);
+  border-radius: 14px;
+}
+#learn .bookRow button {
+  background: transparent;
+  text-align: left;
+}
+#learn .bookRow button:first-child {
+  min-height: clamp(62px, 11cqh, 92px);
+  padding: 8px 10px;
+  justify-content: flex-start;
+  gap: 12px;
+}
+#learn .bookRow b {
+  display: block;
+  font-weight: 900;
+  font-size: var(--label);
+  line-height: 1.15;
+}
+#learn .bookRow small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: var(--caption);
+  font-weight: 700;
+}
+#learn .bookRow button:first-child svg {
+  margin-left: auto;
+  color: #bde68a;
+}
+#learn [data-save-book] {
+  min-width: 44px;
+  padding: 0 10px;
+  background: transparent;
+  color: var(--muted);
+}
+#learn [data-save-book][aria-pressed="true"] svg {
+  color: #f4ca74;
+  fill: currentColor;
+}
+#learn .bookMark {
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  flex: none;
+  border-radius: 11px;
+  background: conic-gradient(
+    #8fa66d 25%,
+    #6c884a 0 50%,
+    #8fa66d 0 75%,
+    #6c884a 0
+  );
+}
+#learn .bookRow:nth-child(2n) .bookMark {
+  background: conic-gradient(
+    #dbc79c 25%,
+    #bfa478 0 50%,
+    #dbc79c 0 75%,
+    #bfa478 0
+  );
+}
+#learn .bookMark img {
+  width: 85%;
+}
+#learn [data-mix] {
+  width: 100%;
+}
+#learn.openingLibrary .courseFinish {
+  height: 65%;
+}
+#learn .bookLayout {
+  display: grid;
+  height: calc(100% - 52px);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 10px;
+}
+#learn .bookLayout .lessonGrid {
+  width: min(100cqw, max(200px, 100cqh - 302px));
+}
+#learn .bookPanel {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+#learn .bookPanel button {
+  padding: 0 12px;
+  font-size: var(--body);
+}
+#learn .bookMode,
+#learn .bookMode span,
+#learn .bookResult,
+#learn .bookTarget {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 900;
+}
+#learn .bookTarget,
+#learn .bookResult {
+  padding: 0 8px;
+  color: #c9eaa1;
+  min-height: 48px;
+}
+#learn .bookMode {
+  justify-content: space-between;
+  min-height: 42px;
+}
+#learn .bookMode span {
+  font-size: var(--label);
+}
+#learn .bookPanel img {
+  width: 23px;
+  height: 23px;
+}
+#learn .bookMode button {
+  font-size: var(--caption);
+  color: #c5ec9b;
+  min-height: 40px;
+}
+#learn .bookMode strong {
+  color: var(--muted);
+  font-size: var(--caption);
+}
+#learn .bookCoach {
+  font-size: var(--body);
+  line-height: 1.25;
+  min-height: 3.75em;
+  color: #edeae2;
+}
+#learn .bookCoach b {
+  font-weight: 900;
+  color: #f6cd7b;
+  margin-right: 4px;
+}
+#learn .bookCoach.retry {
+  color: #f6cd7b;
+}
+#learn .bookChoices {
+  min-height: 52px;
+  align-items: stretch;
+}
+#learn .bookChoices button {
+  color: #c8ed9d;
+  flex: 1;
+  line-height: 1.1;
+  padding: 5px;
+  background: #343e2a;
+}
+#learn .bookChoices button:has(small) {
+  flex-direction: column;
+  gap: 3px;
+}
+#learn .bookChoices small {
+  font-weight: 700;
+  color: #d2d8c5;
+  font-size: var(--caption);
+}
+#learn .bookChoices > span {
+  align-self: center;
+}
+#learn .bookChoices [data-hint] {
+  flex: none;
+  padding: 0 14px;
+  color: #f6cd7b;
+  background: var(--panel);
+  margin-left: auto;
+}
+#learn .bookTools {
+  padding-top: 2px;
+}
+#learn .bookTools .primary {
+  flex: 1;
+}
+#learn .bookTools [data-side] {
+  min-width: 103px;
+  gap: 6px;
+}
+@container (max-height:570px) {
+  #learn .bookRows {
+    gap: 5px;
+    margin: 7px 0;
+  }
+  #learn .bookRow button:first-child {
+    min-height: 52px;
+    padding: 4px 8px;
+  }
+  #learn .bookRow b {
+    font-size: var(--body);
+  }
+  #learn .bookMark {
+    width: 38px;
+    height: 38px;
+  }
+  #learn .bookLayout .lessonGrid {
+    width: min(100cqw, max(190px, 100cqh - 282px));
+  }
+  #learn .bookPanel {
+    gap: 5px;
+  }
+  #learn .bookCoach {
+    font-size: 15px;
+  }
+}
+@container (max-width:335px) {
+  #learn .openingTabs button,
+  #learn .bookPanel button {
+    font-size: 14px;
+  }
+  #learn .bookTools button {
+    padding: 0 9px;
+  }
+  #learn .bookPanel .bookChoices small {
+    font-size: 12px;
+  }
+}
+@container (min-width:540px) and (min-aspect-ratio:9/10) {
+  #learn .bookRows {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  #learn .bookRow button:first-child {
+    min-height: clamp(72px, 16cqh, 104px);
+    gap: 8px;
+  }
+  #learn .bookLayout {
+    grid-template-columns: minmax(0, 1fr) min(44%, 360px);
+    grid-template-rows: 100%;
+    gap: 15px;
+  }
+  #learn .bookLayout .lessonGrid {
+    width: min(100%, 100cqh - 58px);
+  }
+  #learn .bookPanel {
+    align-self: center;
+    gap: 12px;
+  }
+  #learn .bookTools button {
+    padding: 0 8px;
+  }
+}
+#learn [data-what] {
+  color: #eecd8f;
+  background: #38362e;
+  padding: 0 10px;
+  font-size: var(--caption);
+}
+#learn .bookTools [data-side] {
+  min-width: 0;
+  gap: 4px;
+  padding: 0 9px;
+}
+#learn .bookTools [data-previous] {
+  width: 42px;
+  padding: 0;
+}
+#learn .bookTools [data-train] {
+  gap: 4px;
+  padding: 0 6px;
+}
+@container (max-width:340px) {
+  #learn .bookTools {
+    gap: 5px;
+  }
+  #learn .bookTools [data-side] {
+    padding: 0 6px;
+  }
+  #learn .bookMode span {
+    font-size: var(--body);
+  }
+  #learn [data-what] {
+    padding: 0 7px;
+  }
+}
+@container (min-width:540px) and (min-aspect-ratio:9/10) {
+  #learn .bookTools {
+    gap: 5px;
+  }
+  #learn .bookTools [data-side] {
+    padding: 0 5px;
+    font-size: 14px;
+  }
+  #learn .bookTools [data-train] {
+    font-size: 14px;
+  }
+  #learn [data-what] {
+    padding: 0 6px;
+  }
+}
+#learn .bookLayout .lessonSpace .lessonGrid {
+  width: min(100cqw, 100cqh);
+}
+#learn .bookTip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 11px 12px;
+  border-radius: 13px;
+  background: #33322d;
+}
+#learn .bookTip .bookCoach {
+  min-height: 0;
+  font-size: clamp(14px, 4cqw, 16px);
+  font-weight: 750;
+}
+#learn .bookTip [data-what] {
+  flex: none;
+  min-height: 42px;
+  text-decoration: underline dashed #f7d88d85;
+  text-underline-offset: 4px;
+  padding: 0 2px;
+  background: none;
+}
+#learn .bookPanel .bookTools [data-side] {
+  min-height: 46px;
+  padding: 0 10px;
+  gap: 7px;
+  background: #383731;
+}
+#learn .bookPanel .bookTools [data-side] svg {
+  color: var(--muted);
+}
+#learn .bookPanel .bookTools [data-train] {
+  font-size: var(--body);
+  gap: 8px;
+}
+#learn .bookMode [data-branches] {
+  background: none;
+  padding: 0 4px;
+  gap: 6px;
+}
+#learn .bookChoices button {
+  background: #3a482e;
+}
+@container (max-height:520px) {
+  #learn .bookTip {
+    padding: 6px 9px;
+  }
+  #learn .bookPanel {
+    gap: 4px;
+  }
+  #learn .bookMode,
+  #learn .bookMode [data-branches] {
+    min-height: 32px;
+  }
+  #learn .bookChoices {
+    min-height: 44px;
+  }
+}

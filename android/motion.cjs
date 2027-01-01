@@ -11,6 +11,7 @@ const { chromium } = require("playwright"),
     p.on("pageerror", console.error);
     p.on("console", (m) => console.log(m.text()));
     await p.goto("http://127.0.0.1:3123");
+    await p.click("#seats [data-seat=w]");
     await p.evaluate(() => {
       const c = document.createElement("canvas");
       c.width = 640;

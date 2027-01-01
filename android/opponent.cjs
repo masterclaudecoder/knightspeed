@@ -100,6 +100,7 @@ for (const [level, pawnRank, expected] of [
     p.on("pageerror", (e) => errors.push(e.message));
     p.setDefaultTimeout(11000);
     await p.goto("http://127.0.0.1:3123");
+    await p.click("#seats [data-seat=w]");
     const click = (s) => p.click(s),
       current = () => p.evaluate(() => JSON.parse(localStorage.current));
     const settings = async () => {

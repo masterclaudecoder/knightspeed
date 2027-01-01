@@ -10,6 +10,7 @@ const { chromium } = require("playwright"),
     p.setDefaultTimeout(7500);
     p.on("pageerror", console.error);
     await p.goto("http://127.0.0.1:3123");
+    await p.click("#seats [data-seat=w]");
     await p.waitForSelector("#position");
     assert.equal(await p.locator("video").isVisible(), false);
     await p.screenshot({ path: "idle.png" });
@@ -219,6 +220,7 @@ const { chromium } = require("playwright"),
     await p.click("#new");
     assert.match(await p.innerText("dialog"), /Saved set active/);
     await p.click("dialog .primary");
+    await p.click("dialog [data-seat=w]");
     await p.waitForSelector('#status:text("Board found")');
     await p.click("#scanHub");
     assert(await p.isChecked("#useSet"));

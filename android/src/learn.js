@@ -1,6 +1,10 @@
+import { concept, vignette } from "./lessonArt";
 import {
   ArrowLeft,
   ArrowRight,
+  Waypoints,
+  ScanSearch,
+  Link2,
   BookOpen,
   Check,
   ChevronRight,
@@ -18,9 +22,13 @@ import {
   X,
 } from "lucide";
 import { Chess } from "chess.js";
-import { gameFor, lessons, chapters } from "./lessons";
+import { gameFor, lessons, chapters, levels } from "./lessons";
 import { moveText } from "./notation";
 import { enter } from "./motion";
+import { openings } from "./openings";
+import { openingReasons } from "./openingData";
+import { personal, personalCount } from "./personal";
+import { sayLesson, stopVoice } from "./voice";
 import { paths } from "./brand.mjs";
 
 const storageKey = "knightspeed.course.v1";
@@ -53,7 +61,7 @@ const scene = `<svg class="courseArt" aria-hidden="true" viewBox="0 0 220 160">
  <path d="M32 137h110l12 12H21z" fill="#202f21"/>
 </svg>`;
 
-export function learn(host, icon) {
+export function learn(host, icon, context = {}) {
   let progress = {};
   try {
     progress = JSON.parse(localStorage.getItem(storageKey)) || {};
@@ -63,7 +71,8 @@ export function learn(host, icon) {
   const all = (s) => [...host.querySelectorAll(s)];
   const done = (t) => records[t.id]?.passed;
   const count = (group) => group.filter(done).length;
-  let timer,
+  let leaveSection,
+    timer,
     active = true,
     page = "home",
     unit = null,
@@ -81,7 +90,42 @@ export function learn(host, icon) {
     clearTimeout(timer);
     timer = null;
   }
+  function install() {
+    host.back = back;
+    host.refreshNotation = () => session?.paint();
+  }
+  function explore(section, family) {
+    // Preserve the exact lesson (including a completed position) while the
+    // learner experiments with a different opening response.
+    const restore = family ? [...host.childNodes] : null;
+    cancel();
+    stopVoice();
+    const exit = () => {
+      if (!active) return;
+      leaveSection?.();
+      leaveSection = null;
+      install();
+      if (restore) {
+        host.className = "course lesson";
+        host.replaceChildren(...restore);
+        session.paint();
+        enter(host, -1, 10);
+      } else home(-1);
+    };
+    const lesson = (id) => {
+      const task = lessons.find((item) => item.id === id);
+      if (!task || !active) return false;
+      exit();
+      play(task, progress.resume === id);
+      return true;
+    };
+    leaveSection =
+      section === personal
+        ? personal(host, icon, exit, { ...context, lesson })
+        : openings(host, icon, exit, family);
+  }
   function go(name, content, dir = 1) {
+    stopVoice();
     cancel();
     page = name;
     host.className = "course " + name;
@@ -110,6 +154,7 @@ export function learn(host, icon) {
     unit = null;
     session = null;
     drill = null;
+    const available = personalCount(context);
     const pending = lessons.find((t) => t.id === progress.resume);
     const next = pending || lessons.find((t) => !done(t));
     const cards = chapters
@@ -152,6 +197,12 @@ export function learn(host, icon) {
               ? "Continue"
               : "Start lesson"
             : "Practice") +
+        '</button></div><div class="studyPaths"><button data-openings>' +
+        icon(Waypoints, 20) +
+        "Openings</button><button data-personal>" +
+        icon(ScanSearch, 20) +
+        "My games" +
+        (available ? "<strong>" + available + "</strong>" : "") +
         '</button></div><div class="courseUnits">' +
         cards +
         "</div></div>",
@@ -163,50 +214,43 @@ export function learn(host, icon) {
     at("[data-resume]").onclick = () =>
       next ? play(next, !!pending) : practice();
     at(".practice").onclick = practice;
+    at("[data-openings]").onclick = () => explore(openings);
+    at("[data-personal]").onclick = () => explore(personal);
   }
   function chapter(i, dir = 1) {
     unit = i;
     session = null;
     drill = null;
     const items = chapterTasks(i);
+    const nextTask =
+      items.find((t) => t.id === progress.resume && !done(t)) ||
+      items.find((t) => !done(t)) ||
+      items[0];
     const list = items
       .map((t, index) => {
-        const player = gameFor(t).turn();
+        const state = done(t) ? "passed" : t === nextTask ? "upNext" : "";
+        const n = t.goals.length;
+        const { title, art } = concept(t);
         const status = done(t)
-          ? icon(records[t.id].perfect ? Star : Check, 20)
-          : String(index + 1);
-        return (
-          '<button class="lessonRow ' +
-          (done(t) ? "passed" : "") +
-          '" data-lesson="' +
-          t.id +
-          '"><span>' +
-          status +
-          "</span><b>" +
-          t.title +
-          "</b>" +
-          (i === 2 ? picture({ color: player, type: "p" }) : "") +
-          icon(ChevronRight, 18) +
-          "</button>"
-        );
+          ? icon(records[t.id].perfect ? Star : Check, 19)
+          : t === nextTask
+            ? icon(Play, 17)
+            : String(index + 1);
+        return `<button class="lessonRow ${state}" data-lesson="${t.id}"><span>${status}</span>${art}<b>${t.title}<small>${title}</small></b><small>${n} ${n === 1 ? "move" : "moves"}</small>${icon(ChevronRight, 17)}</button>`;
       })
       .join("");
     go(
       "chapter",
-      '<div class="courseHead">' +
-        backButton +
-        "<h2>" +
-        chapters[i][0] +
-        "</h2>" +
-        starCount(items) +
-        '</div><div class="courseRibbon">' +
-        icon(glyphs[i], 20) +
-        chapters[i][1] +
-        '</div><div class="lessonList">' +
-        list +
-        "</div>",
+      `<div class="courseHead">${backButton}<h2>${chapters[i][0]}</h2>${starCount(items)}</div>
+    <div class="chapterScene"><div class="chapterCard">${vignette(i)}
+     <span>${icon(glyphs[i], 18)}${levels[i]}</span>
+     <b>${chapters[i][1]}</b>
+     <button class="primary" data-start-unit>${icon(Play, 17)}${count(items) === items.length ? "Replay" : progress.resume === nextTask.id || count(items) ? "Continue" : "Start"}</button></div>
+     <div class="lessonList">${list}</div></div>`,
       dir,
     );
+    at("[data-start-unit]").onclick = () =>
+      play(nextTask, progress.resume === nextTask.id);
     all("[data-lesson]").forEach(
       (b, j) =>
         (b.onclick = () => play(items[j], progress.resume === items[j].id)),
@@ -221,7 +265,8 @@ export function learn(host, icon) {
       const x = records[a.id],
         y = records[b.id];
       return (
-        Number(!!x?.perfect) - Number(!!y?.perfect) ||
+        Number(x?.unassisted ?? !!x?.perfect) -
+          Number(y?.unassisted ?? !!y?.perfect) ||
         (x?.seen || 0) - (y?.seen || 0)
       );
     });
@@ -230,6 +275,11 @@ export function learn(host, icon) {
   }
   function back() {
     if (page === "home") return false;
+    if (session?.recall) {
+      session.recall = null;
+      session.paint();
+      return true;
+    }
     if (session?.promotion) {
       session.promotion = null;
       session.paint();
@@ -271,17 +321,43 @@ export function learn(host, icon) {
       last = null,
       down = null;
     const nsteps = task.goals.length;
-    const s = (session = { promotion: null, paint });
+    const prior = lessons.find((t) => t.id === task.prerequisite);
+    const following = lessons[lessons.indexOf(task) + 1];
+    const reasons = openingReasons[task.id] || [];
+    const s = (session = { promotion: null, recall: null, paint });
+    let spoken = "";
+    function speak(text) {
+      if (spoken !== text) {
+        spoken = text;
+        sayLesson(text);
+      }
+    }
+    function recall() {
+      const board = gameFor(prior);
+      let example;
+      for (const san of prior.line) example = board.move(san);
+      s.recall = { board, example };
+      from = null;
+      paint();
+    }
     go(
       "lesson",
       '<div class="courseHead">' +
         backButton +
         "<h2>" +
         task.title +
-        '</h2><button class="restart" aria-label="Restart lesson">' +
+        '</h2><button class="ideaToggle" aria-label="Lesson tip" aria-pressed="false">' +
+        icon(BookOpen, 20) +
+        '</button><button class="restart" aria-label="Restart lesson">' +
         icon(RotateCcw, 20) +
-        '</button></div><div class="playPath"><div class="lessonGrid" role="group" aria-label="Chess exercise"></div><div class="coursePrompt"><div class="goal"></div><div class="smallSteps"></div><div role="status" class="reaction"></div><div class="courseTools"></div></div></div>',
+        '</button></div><div class="playPath"><div class="goalStrip"><div class="goal"></div><div class="smallSteps"></div></div><div class="lessonSpace"><div class="lessonGrid" role="group" aria-label="Chess exercise"></div></div><div class="coursePrompt"><div role="status" class="reaction"></div><div class="coachIdea"></div><div class="moveReasons" hidden></div><div class="courseTools"></div></div></div>',
     );
+    at(".ideaToggle").onclick = () => {
+      const reading = at(".playPath").classList.toggle("readTip");
+      at(".ideaToggle").setAttribute("aria-pressed", String(reading));
+      if (reading) speak(concept(s.recall ? prior : task).tip);
+      else speak(at(".reaction").textContent);
+    };
     at(".restart").onclick = () => play(task);
     const grid = at(".lessonGrid");
     function next() {
@@ -306,9 +382,10 @@ export function learn(host, icon) {
         at(".courseFinish button").onclick = () => home(-1);
         return;
       }
-      const following = lessons[lessons.indexOf(task) + 1];
-      if (following && following.chapter === task.chapter)
+      if (following) {
+        if (unit != null) unit = following.chapter;
         return play(following);
+      }
       home(-1);
     }
     function expected() {
@@ -319,8 +396,13 @@ export function learn(host, icon) {
     function finish() {
       finished = true;
       if (drill && !helped) drill.stars++;
-      records[task.id] = { passed: true, perfect: !helped, seen: Date.now() };
-      if (progress.resume === task.id)
+      records[task.id] = {
+        passed: true,
+        perfect: !!records[task.id]?.perfect || !helped,
+        unassisted: !helped,
+        seen: Date.now(),
+      };
+      if (!drill && progress.resume === task.id)
         Object.assign(progress, { resume: null, index: 0, helped: false });
       save();
     }
@@ -334,7 +416,7 @@ export function learn(host, icon) {
       enter(at(".reaction"), -1, 6);
     }
     function move(a, z, promotion) {
-      if (!active || finished || reply || session !== s) return;
+      if (!active || finished || reply || s.recall || session !== s) return;
       const moves = b
         .moves({ square: a, verbose: true })
         .filter((m) => m.to === z);
@@ -408,6 +490,7 @@ export function learn(host, icon) {
     function select(square) {
       if (
         !square ||
+        s.recall ||
         reply ||
         finished ||
         s.promotion ||
@@ -446,14 +529,19 @@ export function learn(host, icon) {
       if (e.detail === 0) select(e.target.closest("[data-cell]")?.dataset.cell);
     };
     function paint() {
+      at(".playPath").classList.remove("readTip");
+      at(".ideaToggle").setAttribute("aria-pressed", "false");
       const goal = at(".goal"),
         tools = at(".courseTools"),
         feedback = at(".reaction");
-      const target = hint && !finished && !reply ? expected() : null;
+      const shown = s.recall?.board || b;
+      const highlight = s.recall?.example || last;
+      const target =
+        hint && !finished && !reply && !s.recall ? expected() : null;
       const destinations = from
         ? b.moves({ square: from, verbose: true }).map((m) => m.to)
         : [];
-      const squares = b
+      const squares = shown
         .board()
         .flat()
         .map((p, i) => {
@@ -468,10 +556,10 @@ export function learn(host, icon) {
             (square === target.from || (hint === 2 && square === target.to))
               ? "focusCell"
               : "",
-            last && (square === last.from || square === last.to)
+            highlight && (square === highlight.from || square === highlight.to)
               ? "justPlayed"
               : "",
-            p?.type === "k" && p.color === b.turn() && b.isCheck()
+            p?.type === "k" && p.color === shown.turn() && shown.isCheck()
               ? "checked"
               : "",
           ];
@@ -496,6 +584,7 @@ export function learn(host, icon) {
         });
       grid.innerHTML = (player === "w" ? squares : squares.reverse()).join("");
       if (
+        !s.recall &&
         last &&
         last !== animated &&
         !matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -548,18 +637,58 @@ export function learn(host, icon) {
         );
         grid.append(overlay);
       }
+      const explanation = at(".moveReasons");
+      const trail = at(".smallSteps");
+      const title = at(".courseHead h2");
+      title.textContent = s.recall ? prior.title : task.title;
+      at(".restart").hidden = !!s.recall;
+      grid.inert = !!s.recall;
+      trail.hidden = !!s.recall;
+      explanation.hidden = true;
+      const inset = at(".coachIdea");
+      const subject = s.recall ? prior : task;
+      if (inset.dataset.id !== subject.id) {
+        inset.dataset.id = subject.id;
+        const { art, title, tip } = concept(subject);
+        inset.innerHTML = art + "<div><b>" + title + "</b>" + tip + "</div>";
+      }
+      inset.hidden = !!(reasons.length && index && !s.recall);
+      if (s.recall) {
+        goal.className = "goal";
+        goal.innerHTML = icon(Link2, 19) + "Earlier lesson";
+        feedback.className = "reaction";
+        feedback.textContent = prior.summary;
+        tools.innerHTML =
+          '<button class="primary">' +
+          icon(ArrowLeft, 18) +
+          "Back to lesson</button>";
+        at(".courseTools button").onclick = back;
+        speak(prior.title + ". " + prior.summary);
+        return;
+      }
       const step = Math.min(nsteps - 1, Math.floor(index / 2));
       const doneCount = finished ? nsteps : Math.ceil(index / 2);
       goal.innerHTML =
         (finished ? icon(Trophy, 21) : picture({ color: player, type: "p" })) +
         "<span>" +
-        (finished ? "Lesson complete" : side(player)) +
-        "</span><strong>" +
+        (finished ? "Lesson complete" : side(player) + " to play") +
+        "</span>" +
+        (prior && !drill && !reply && !s.promotion && !finished
+          ? '<button class="lessonLink" aria-label="Revisit ' +
+            prior.title +
+            '">' +
+            icon(Link2, 16) +
+            "<span>" +
+            prior.title +
+            "</span></button>"
+          : "") +
+        "<strong>" +
         (drill
           ? "Practice " + (drill.index + 1) + " of " + drill.list.length
           : step + 1 + " of " + nsteps) +
         "</strong>";
-      at(".smallSteps").innerHTML = task.goals
+      if (at(".lessonLink")) at(".lessonLink").onclick = recall;
+      trail.innerHTML = task.goals
         .map(
           (q, i) => '<i class="' + (i < doneCount ? "solved" : "") + '"></i>',
         )
@@ -575,19 +704,77 @@ export function learn(host, icon) {
             : s.promotion
               ? "Choose your promotion"
               : task.goals[step]);
+      const prompt = feedback.textContent;
+      feedback.replaceChildren();
+      const copy = document.createElement("span");
+      for (const token of prompt.split(/(\b[a-h][1-8]\b)/g)) {
+        if (/^[a-h][1-8]$/.test(token)) {
+          const sq = document.createElement("u");
+          sq.textContent = token;
+          copy.append(sq);
+        } else copy.append(token);
+      }
+      feedback.append(copy);
+      const notes = [];
+      if (reasons.length && index) {
+        // The previous pair remains visible while the learner plans a reply.
+        const first = Math.max(0, index - (index % 2 ? 1 : 2));
+        const line = b.history({ verbose: true }).slice(-index);
+        explanation.innerHTML = reasons
+          .slice(first, index)
+          .map((reason, i) => {
+            const m = line[first + i];
+            notes.push(reason);
+            return (
+              "<div>" +
+              picture({ color: m.color, type: m.piece }) +
+              "<span><b>" +
+              moveText(m, true) +
+              ".</b> " +
+              reason +
+              "</span></div>"
+            );
+          })
+          .join("");
+        explanation.hidden = !notes.length;
+      }
+      if (!reply) {
+        const voice =
+          error ||
+          (s.promotion
+            ? "Choose your promotion"
+            : target
+              ? hint === 2
+                ? "Move from " + target.from + " to " + target.to
+                : "Start on " + target.from
+              : [...notes, feedback.textContent].join(" "));
+        speak(voice);
+      } else stopVoice();
+      const variations =
+        reasons.length && !drill && !target && !reply && !s.promotion
+          ? '<button class="otherReplies">' +
+            icon(Waypoints, 18) +
+            "Other replies</button>"
+          : "";
       if (finished) {
-        const more = drill
-          ? drill.index + 1 < drill.list.length
-          : lessons[lessons.indexOf(task) + 1]?.chapter === task.chapter;
+        const more = drill ? drill.index + 1 < drill.list.length : !!following;
         tools.innerHTML =
+          variations +
           '<button data-next class="primary">' +
-          (more ? "Continue" : drill ? "Finish practice" : "Back to course") +
+          (more
+            ? drill || variations
+              ? "Continue"
+              : following.title
+            : drill
+              ? "Finish practice"
+              : "Back to course") +
           icon(ArrowRight, 18) +
           "</button>";
         at("[data-next]").onclick = next;
       } else {
         tools.innerHTML =
-          '<span class="lastPlayed"></span><button class="hint" ' +
+          (variations || '<span class="lastPlayed"></span>') +
+          '<button class="hint" ' +
           (reply || s.promotion ? "disabled" : "") +
           ">" +
           icon(hint ? Target : Lightbulb, 18) +
@@ -597,13 +784,14 @@ export function learn(host, icon) {
         if (target)
           label.textContent =
             hint === 2 ? moveText(target) : "Start on " + target.from;
-        else if (last)
+        else if (label && last)
           label.innerHTML =
             picture({ color: last.color, type: last.piece }) +
             "<span>" +
             moveText(last, true) +
             "</span>";
-        else label.textContent = "Tap or drag";
+        else if (label)
+          label.innerHTML = icon(Target, 16) + "Tap or drag a piece";
         at(".hint").onclick = () => {
           helped = true;
           hint = Math.min(2, hint + 1);
@@ -613,14 +801,21 @@ export function learn(host, icon) {
           paint();
         };
       }
+      if (variations)
+        at(".otherReplies").onclick = () => explore(openings, task.id);
     }
     paint();
   }
-  host.back = back;
-  host.refreshNotation = () => session?.paint();
-  home();
+  install();
+  if (context.source) {
+    explore(personal);
+    context.source = null;
+    context.startAt = null;
+  } else home();
   return () => {
     active = false;
+    leaveSection?.();
+    stopVoice();
     cancel();
     delete host.back;
     delete host.refreshNotation;
