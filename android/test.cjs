@@ -80,7 +80,9 @@ const { chromium } = require("playwright"),
     for (const san of ["f2f3", "e7e5", "g2g4", "d8h4"])
       await move(san.slice(0, 2), san.slice(2));
     await p.waitForSelector(".square .mark");
-    assert.match(await p.innerText("#line"), /Black wins by mate/);
+    assert.equal(await p.textContent("#line strong"), "Checkmate");
+    assert.equal(await p.textContent("#line span"), "Black wins");
+    assert.equal(await p.getAttribute(".square.mated", "data-s"), "e1");
     assert.equal(await p.textContent("#clockw"), "03:04");
     await p.click("#line");
     await p.click("#movesTab");

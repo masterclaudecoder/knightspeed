@@ -1,3 +1,4 @@
+import { lessonCue } from "./sound";
 import { solutionDetails, moveOverlay } from "./practiceCoach";
 import { logo } from "./brand.mjs";
 import { Chess } from "chess.js";
@@ -824,6 +825,7 @@ export function personal(host, icon, exit, ctx) {
       return cue.querySelector(".repTalk div span").textContent;
     }
     function finish(m) {
+      lessonCue(m.san);
       solution = shown = m;
       finished = true;
       pending = false;

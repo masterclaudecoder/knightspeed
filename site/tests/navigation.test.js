@@ -69,10 +69,13 @@ test("Public download and product tour render before authentication", async () =
   assert.equal($(".install").getAttribute("href"), "/get");
   assert.equal($(".alternate").getAttribute("href"), "/download/single");
   assert.equal($(".fileSize").textContent, "77.2 MiB");
+  assert.equal($("#dashboard"), null);
   assert.ok($("#nav").hidden);
   assert.equal($("#account").textContent, "Account");
   $("#menuToggle").click();
   assert.ok(!$("#menu").hidden);
+  for (const key of ["reports", "replays", "changes"])
+    assert.ok($('#menu a[href="#' + key + '"]'));
   $('[data-shot="opening"]').onclick();
   assert.equal($("#product").src, "/opening.png");
   go("#replays");

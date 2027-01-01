@@ -1547,14 +1547,6 @@ body[data-page] header .top {
 body .top .brand {
   margin-right: auto;
 }
-#dashboard {
-  display: flex;
-  align-items: center;
-  font-weight: 800;
-  gap: 8px;
-  min-height: 44px;
-}
-#dashboard:hover,
 #menu a:hover {
   color: var(--accent);
 }
@@ -1768,14 +1760,6 @@ body[data-page] #nav svg {
   body .top .actions {
     gap: 2px;
   }
-  #dashboard {
-    font-size: 0.87rem;
-    margin-left: auto;
-    padding: 0 6px;
-  }
-  #dashboard svg {
-    display: none;
-  }
   .intro h1 {
     font-size: clamp(2rem, 10vw, 4.3rem);
   }
@@ -1798,16 +1782,6 @@ body[data-page] #nav svg {
   }
 }
 @media (max-width: 380px) {
-  #dashboard span {
-    display: none;
-  }
-  #dashboard svg {
-    display: block;
-  }
-  #dashboard {
-    justify-content: center;
-    width: 42px;
-  }
   body[data-page] #nav a {
     font-size: 0.84rem;
   }

@@ -1,5 +1,5 @@
 import { sayGame, spokenMove, stopVoice, voicePanel } from "./voice";
-import { AudioLines } from "lucide";
+import { AudioLines, Trophy, ShieldAlert } from "lucide";
 import { personalCount } from "./personal";
 import { learn as openLessons } from "./learn";
 import { moveText, isNatural, setNatural } from "./notation";
@@ -385,7 +385,7 @@ function result() {
   if (times.w <= 0 || times.b <= 0)
     return (times.w <= 0 ? "Black" : "White") + " wins on time";
   if (game.isCheckmate())
-    return (game.turn() === "w" ? "Black" : "White") + " wins by mate";
+    return (game.turn() === "w" ? "Black" : "White") + " wins by checkmate";
   if (game.isStalemate()) return "Stalemate";
   if (game.isDraw()) return "Draw";
   return "";
@@ -640,6 +640,10 @@ function play(from, to, promotion) {
     return;
   }
   cancelReview();
+  if (game.isCheck()) {
+    clearTimeout(toastTimer);
+    id("toast").textContent = "";
+  }
   const r = {
     lan: m.lan,
     san: m.san,
@@ -665,7 +669,7 @@ function play(from, to, promotion) {
   save();
   render();
   acknowledge();
-  grade(m, r, moveSound());
+  grade(m, r, moveSound(m.san));
   voicedPlay = "";
   if (!tab && !dlg.open) {
     if (mode !== "suggest" || result()) sayGame(result() || spokenMove(m));
@@ -731,13 +735,15 @@ function capturedBy(c) {
     "</span>"
   );
 }
-function player(c) {
+let checkedSquare = null;
+function player(c, checked) {
   return (
     '<div class="avatar ' +
     c +
     '"><img alt="" src="' +
     c +
-    'P.png"></div>' +
+    (checked ? "K" : "P") +
+    '.png"></div>' +
     '<span class="playerName">' +
     (opponent?.color === c
       ? "CPU " +
@@ -750,7 +756,9 @@ function player(c) {
               : opponent.elo)
       : names[c]) +
     "</span>" +
-    capturedBy(c) +
+    (checked
+      ? '<span class="kingState">' + icon(ShieldAlert, 16) + "in check</span>"
+      : capturedBy(c)) +
     '<div class="clock ' +
     c +
     (running && playSurface() && game.turn() === c ? " live" : "") +
@@ -784,14 +792,31 @@ function render() {
   }
   id("time").innerHTML =
     icon(Timer, 18) + "<span>" + minutes + " + " + inc + "</span>";
+  const inCheck = game.isCheck();
+  const mate = inCheck && game.isCheckmate();
+  checkedSquare = null;
   for (const [el, c] of [
     [id("top"), flip ? "w" : "b"],
     [id("bottom"), flip ? "b" : "w"],
   ]) {
     const active = game.turn() === c && !result();
     el.classList.toggle("moving", active);
-    el.setAttribute("aria-label", names[c] + (active ? " to move" : ""));
-    el.innerHTML = player(c);
+    const checked = active && inCheck;
+    const winner = mate && game.turn() !== c;
+    el.classList.toggle("inCheck", checked);
+    el.classList.toggle("winner", winner);
+    el.setAttribute(
+      "aria-label",
+      names[c] +
+        (checked
+          ? " in check"
+          : winner
+            ? " wins by checkmate"
+            : active
+              ? " to move"
+              : ""),
+    );
+    el.innerHTML = player(c, checked);
   }
   const last = rows.at(-1),
     legal = selected
@@ -804,14 +829,14 @@ function render() {
       const file = "abcdefgh"[i % 8],
         rank = 8 - (i >> 3),
         s = file + rank;
+      if (p?.type === "k" && p.color === game.turn() && inCheck)
+        checkedSquare = s;
       const cl = [
         ((i % 8) + rank) % 2 ? "dark" : "",
         last?.lan.includes(s) ? "last" : "",
         selected === s ? "chosen" : "",
         legal.includes(s) ? (p ? "target capture" : "target") : "",
-        p?.type === "k" && p.color === game.turn() && game.isCheck()
-          ? "check"
-          : "",
+        checkedSquare === s ? (mate ? "check mated" : "check") : "",
       ].join(" ");
       return (
         '<div data-s="' +
@@ -989,28 +1014,35 @@ function line() {
   const grade = badges && last?.a?.grade;
   el.className =
     warning && !end ? (diagnosis?.illegal ? "warn illegal" : "warn") : "";
-  el.innerHTML = end
-    ? icon(CircleCheck, 18) + end
-    : warning
-      ? icon(diagnosis?.illegal ? Ban : TriangleAlert, 18) +
-        warning +
-        icon(ChevronRight, 16)
-      : last
-        ? moveIcon(last) +
-          notation(moveText(last)) +
-          (grade
-            ? '<span class="verdict" style="--accent:' +
-              tint() +
-              '">' +
-              mark(last) +
-              grade +
-              "</span>"
-            : "") +
+  el.classList.toggle("mateResult", !!end && game.isCheckmate());
+  el.innerHTML = el.classList.contains("mateResult")
+    ? icon(Trophy, 20) +
+      "<strong>Checkmate</strong><span>" +
+      (game.turn() === "w" ? "Black" : "White") +
+      " wins</span>" +
+      icon(ChevronRight, 16)
+    : end
+      ? icon(CircleCheck, 18) + end
+      : warning
+        ? icon(diagnosis?.illegal ? Ban : TriangleAlert, 18) +
+          warning +
           icon(ChevronRight, 16)
-        : icon(Gamepad2, 18) +
-          mode[0].toUpperCase() +
-          mode.slice(1) +
-          icon(ChevronRight, 16);
+        : last
+          ? moveIcon(last) +
+            notation(moveText(last)) +
+            (grade
+              ? '<span class="verdict" style="--accent:' +
+                tint() +
+                '">' +
+                mark(last) +
+                grade +
+                "</span>"
+              : "") +
+            icon(ChevronRight, 16)
+          : icon(Gamepad2, 18) +
+            mode[0].toUpperCase() +
+            mode.slice(1) +
+            icon(ChevronRight, 16);
 }
 // Changing posture can turn the vertical list into a horizontal strip.
 new ResizeObserver(([entry]) => {
@@ -1334,13 +1366,16 @@ function cameraControls() {
     "Check glare": "Tilt away from glare",
     "View blocked": "Clear the board view",
   };
-  const caption = result()
-    ? "Game over"
-    : accepted
-      ? moveText(rows.at(-1), true) + " recorded"
-      : notice === "Check position" && vision.suggestedMove()
-        ? "Review move"
-        : guidance[notice] || notice;
+  const mate = game.isCheckmate();
+  const caption = mate
+    ? "Checkmate"
+    : result()
+      ? "Game over"
+      : accepted
+        ? moveText(rows.at(-1), true) + " recorded"
+        : notice === "Check position" && vision.suggestedMove()
+          ? "Review move"
+          : guidance[notice] || notice;
   finder.dataset.phase = result()
     ? "done"
     : accepted
@@ -1366,8 +1401,9 @@ function cameraControls() {
     status.textContent !== caption ||
     status.dataset.confirmed !== String(accepted)
   ) {
-    const pictogram =
-      caption === "Illegal move"
+    const pictogram = mate
+      ? Trophy
+      : caption === "Illegal move"
         ? Ban
         : accepted || caption === "Review move"
           ? CircleCheck
@@ -1589,6 +1625,7 @@ function openFeed() {
     mode: () => trackingMode,
     position: () => game.board().flat(),
     last: () => rows.at(-1)?.lan,
+    checkedKing: () => checkedSquare,
     guide: () => guideMove?.lan,
     computer,
     againstBot: () => !!opponent,

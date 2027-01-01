@@ -380,9 +380,6 @@ document.addEventListener("keydown", (e) => {
     toggle.focus();
   }
 });
-$("#dashboard").innerHTML =
-  icon(LayoutDashboard, 19) + "<span>Dashboard</span>";
-$("#dashboard").setAttribute("aria-label", "Dashboard");
 // A composed exercise, independent of the player's saved games.
 const hintButton = $("#tryHint");
 hintButton.hidden = false;
@@ -864,6 +861,19 @@ async function reports(admin, key) {
 }
 function changes() {
   const versions = [
+    [
+      "4.0.1",
+      [
+        "Distinct sounds for check and checkmate",
+        "One volume slider for both king alerts",
+      ],
+      ["Old undo messages no longer cover the checkmate result"],
+      [
+        "Checked kings stand out in the camera and on the board",
+        "Checkmate names the winner and keeps the final position visible",
+      ],
+      ["Dedicated Dashboard button in the website header"],
+    ],
     [
       "4.0",
       [

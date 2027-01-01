@@ -1,3 +1,4 @@
+import { lessonCue } from "./sound";
 import { historyNotes } from "./practiceCoach";
 import { concept, vignette } from "./lessonArt";
 import {
@@ -513,6 +514,7 @@ export function learn(host, icon, context = {}) {
       s.promotion = null;
       from = null;
       last = b.move(m.san);
+      lessonCue(last.san);
       index++;
       if (mate || index === task.line.length) {
         finish();
@@ -524,6 +526,7 @@ export function learn(host, icon, context = {}) {
       timer = setTimeout(() => {
         if (!active || session !== s) return;
         last = b.move(task.line[index++]);
+        lessonCue(last.san);
         reply = false;
         remember();
         paint();

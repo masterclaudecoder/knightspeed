@@ -3106,3 +3106,89 @@ dialog .seatPicker button {
 #cloudPanel summary:not(:has(span:not(.avatar)))::after {
   margin-left: auto;
 }
+.player.inCheck:before {
+  background: linear-gradient(100deg, #9d4239a6, #842e282b 72%, transparent);
+}
+.player.winner:before {
+  background: linear-gradient(100deg, #c2943e63, #a27b3017 72%, transparent);
+  opacity: 1;
+}
+.player.winner .playerName {
+  color: #ffdf95;
+}
+.kingState {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffb6a4;
+  font-weight: 900;
+  font-size: var(--caption);
+  white-space: nowrap;
+}
+.player.inCheck .playerName {
+  min-width: 0;
+  flex-shrink: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#board .square.check {
+  background: radial-gradient(circle, #ffb38b 0%, #ed6954 62%, #bd392d 100%);
+}
+#board .square.mated {
+  background: radial-gradient(circle, #ffb38b, #d84737 72%);
+}
+#line.mateResult {
+  background: linear-gradient(110deg, #5b4727, #3d3528);
+  color: #ffdc89;
+  gap: 7px;
+  white-space: nowrap;
+}
+#line.mateResult strong {
+  font-weight: 900;
+}
+#line.mateResult span {
+  font-size: var(--caption);
+  color: #fff3d3;
+  margin-left: auto;
+}
+#line.mateResult svg:last-child {
+  margin-left: 0;
+  color: inherit;
+}
+#sounds .kingPreviews {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.kingPreviews button {
+  min-width: 0;
+  padding: 0 6px;
+  min-height: 44px;
+  background: #494841;
+  gap: 6px;
+  font-size: var(--caption);
+}
+.kingPreviews svg {
+  color: #b4dd81;
+  width: 16px;
+}
+@media (max-width: 350px) {
+  #line.mateResult svg:last-child,
+  .kingState svg {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .player.inCheck:before,
+  #line.mateResult {
+    animation: kingAlert 0.38s ease-out;
+  }
+}
+@keyframes kingAlert {
+  from {
+    filter: brightness(1.5);
+  }
+  to {
+    filter: brightness(1);
+  }
+}

@@ -317,6 +317,32 @@ function overlay(h) {
     ctx.stroke();
   }
   ctx.restore();
+  // Project the checked king onto the same plane as the move arrow.
+  const king = tracking() && ui.checkedKing?.();
+  if (king) {
+    const x = king.charCodeAt(0) - 97,
+      y = 8 - Number(king[1]);
+    ctx.save();
+    ctx.fillStyle = "#f4383759";
+    ctx.strokeStyle = "#ff7665";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = Math.max(
+      2,
+      distance(point(h, x, y), point(h, x + 1, y)) * 0.067,
+    );
+    ctx.beginPath();
+    for (const [u, v] of [
+      [0.06, 0.06],
+      [0.94, 0.06],
+      [0.94, 0.94],
+      [0.06, 0.94],
+    ])
+      ctx.lineTo(...point(h, x + u, y + v));
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
   const guide = ui.guide?.();
   const last = guide || ui.last();
   let ends, bend;

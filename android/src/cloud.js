@@ -90,7 +90,7 @@ export function capture(kind, before, frame, mode, toast) {
       before,
       after,
       mode,
-      version: "4.0",
+      version: "4.0.1",
       consent: true,
       photoConsent: include && !media,
       media: include ? media : undefined,

@@ -1,3 +1,4 @@
+import { lessonCue } from "./sound";
 import { Chess } from "chess.js";
 import {
   ArrowLeft,
@@ -427,7 +428,7 @@ export function openings(host, icon, exit, familyId) {
     }, 720);
   }
   function advance(san) {
-    board.move(san);
+    lessonCue(board.move(san).san);
     proposed = null;
     selected = null;
     shown = false;

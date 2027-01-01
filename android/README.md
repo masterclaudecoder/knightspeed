@@ -1,4 +1,4 @@
-# Knightspeed 4.0
+# Knightspeed 4.0.1
 
 Android 8 or later with an up-to-date Android System WebView. The APK is signed with a local development key. No account or network is required. Games stay on the device unless you explicitly save a replay. Clearing app storage removes local copies.
 
@@ -75,7 +75,7 @@ Low-light boost starts on. It measures board brightness before tracking, reduces
 
 ## Sound and move feedback
 
-In Settings, open Sound & touch with four independent levels. Buttons, processing, move registration, move grades and haptics default on. Previously saved levels and mutes are kept. A short processing cue precedes registration. Each of the 12 grades has a separate sound from an edited Sound foley session. Scrolls and navigation are silent. Android system haptic preferences apply.
+In Settings, open Sound & touch with five independent levels. Check and checkmate share a volume slider and have separate preview buttons. Buttons, processing, move registration, move grades and haptics default on. Previously saved levels and mutes are kept. A short processing cue precedes registration. Each of the 12 grades has a separate sound from an edited Sound foley session. Scrolls and navigation are silent. Android system haptic preferences apply.
 
 Clocks count down only on the unobstructed Camera tab. Board, Analysis, History, Learn, menus and dialogs hold both clocks and suspend automatic move entry. A manually paused clock stays paused. A result freezes the clock and starts deeper analysis. Tap End game to save and review.
 

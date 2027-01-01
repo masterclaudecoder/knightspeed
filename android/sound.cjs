@@ -40,7 +40,7 @@ const { chromium } = require("playwright"),
       await p
         .locator("#sounds input[type=range]")
         .evaluateAll((inputs) => inputs.map((i) => Number(i.value))),
-      [55, 35, 75, 60],
+      [55, 35, 75, 60, 75],
     );
     await p.evaluate(() => {
       heard.length = 0;
@@ -95,7 +95,7 @@ const { chromium } = require("playwright"),
       await p
         .locator("#sounds input[type=range]")
         .evaluateAll((inputs) => inputs.map((i) => Number(i.value))),
-      [0, 35, 55, 40],
+      [0, 35, 55, 40, 75],
     );
     assert(!(await p.isChecked("#haptics")));
     console.log(

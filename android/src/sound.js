@@ -15,7 +15,11 @@ import Book from "./sounds/Book.wav";
 import Forced from "./sounds/Forced.wav";
 import Tricky from "./sounds/Tricky.wav";
 import checking from "./sounds/checking.wav";
+import check from "./sounds/Check.wav";
+import mate from "./sounds/Checkmate.wav";
 const clips = {
+  check,
+  mate,
   checking,
   tile0,
   tile1,
@@ -39,12 +43,13 @@ const choices = {
   checking: "Processing",
   clock: "Move registered",
   move: "Move grades",
+  king: "Check and checkmate",
 };
 function volume(key) {
   const saved = localStorage.getItem("volume-" + key);
   if (saved != null) return Number(saved);
   if (localStorage.getItem("sound-" + key) === "off") return 0;
-  return { tile: 55, checking: 35, clock: 75, move: 60 }[key];
+  return { tile: 55, checking: 35, clock: 75, move: 60, king: 75 }[key];
 }
 let context,
   previous = 0,
@@ -129,22 +134,39 @@ export function checkingSound() {
   pendingCheck = true;
   cue("checking", "checking");
 }
-export function moveSound() {
-  const token = sequence,
+// Chess.js marks the actual legal move. Repaints and engine replies never trigger it.
+function kingCue(san) {
+  return san.endsWith("#") ? "mate" : san.endsWith("+") ? "check" : null;
+}
+export function lessonCue(san) {
+  const name = kingCue(san);
+  if (name) cue("king", name);
+}
+export function moveSound(san) {
+  const token = ++sequence,
     time = performance.now();
   pulse("move");
   if (!pendingCheck || time - lastCheck >= 1000) checkingSound();
   pendingCheck = false;
   const wait = Math.max(0, 90 - (time - lastCheck));
   cue("clock", "clock", wait / 1000);
+  const alert = kingCue(san);
+  const alertDelay = wait + 102;
+  if (alert)
+    setTimeout(() => {
+      if (sequence === token) cue("king", alert);
+    }, alertDelay);
   return (grade) => {
+    // Let mate conclude the game. With alerts muted, keep normal grade audio.
+    const audible = alert && volume("king") > 0;
+    if (audible && alert === "mate") return;
     const elapsed = performance.now() - time;
     const name = clips[grade] ? grade : "Good";
     setTimeout(
       () => {
         if (sequence === token) cue("move", name);
       },
-      Math.max(0, wait + 150 - elapsed),
+      Math.max(0, (audible ? alertDelay + 245 : wait + 150) - elapsed),
     );
   };
 }
@@ -183,9 +205,33 @@ export function soundPanel(host, icon) {
       if (!volume(key)) return;
       unlock();
       if (key === "tile") tile();
-      else cue(key, key === "move" ? "Good" : key);
+      else cue(key, key === "king" ? "check" : key === "move" ? "Good" : key);
     };
     box.append(field);
+    if (key === "king") {
+      const previews = document.createElement("div");
+      previews.className = "kingPreviews";
+      for (const [name, title] of [
+        ["check", "Check"],
+        ["mate", "Checkmate"],
+      ]) {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.innerHTML = icon + title;
+        b.ariaLabel = "Preview " + title.toLowerCase() + " sound";
+        b.onclick = () => {
+          unlock();
+          cue("king", name);
+        };
+        b.disabled = !volume(key);
+        input.addEventListener(
+          "input",
+          () => (b.disabled = Number(input.value) === 0),
+        );
+        previews.append(b);
+      }
+      box.append(previews);
+    }
   }
   host.before(box);
 }
