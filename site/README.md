@@ -8,4 +8,8 @@ Configure three runtime secrets through Sites. REVIEWER is the Site owner's veri
 
 The scheduled task should POST an empty body to https://knightspeed.carefulwasp1.chatgpt.site/api/expire until the response contains removed below 500. GET https://knightspeed.carefulwasp1.chatgpt.site/api/expiry-status and confirm clean is true. These operations have no access to report content and use server time. No sign-in or shared secret is needed for either operation. The same cutoff applies to every image read. Each cleanup request also removes expired local sessions, rate limits and unused pairing codes. Review via finish_correction deletes its photo immediately and marks the report reviewed. Leave photographs out of persistent logs.
 
-Public content includes the latest download and source, one example game and changelog. Replays are stored as move lists. Private games and submitted corrections are independently removable. A seven-day expiry applies to camera crops only. App and website source contain no player records, credentials or Android signing keys.
+Public content includes the latest download and source, a public setup guide and changelog. Replays are stored as move lists. Private games and submitted corrections are independently removable. A seven-day expiry applies to camera crops only. App and website source contain no player records, credentials or Android signing keys.
+
+## Interface
+
+Before a UI change, check [DESIGN.md](DESIGN.md). Run npm run build before npm test so that tests cover the published Worker and client bundle.

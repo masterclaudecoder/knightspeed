@@ -20,7 +20,7 @@ const data = {
   images: Object.fromEntries(
     fs
       .readdirSync("assets")
-      .filter((x) => /png$|woff2$/.test(x))
+      .filter((x) => /png$|webp$|woff2$/.test(x))
       .map((x) => [x, fs.readFileSync("assets/" + x).toString("base64")]),
   ),
 };

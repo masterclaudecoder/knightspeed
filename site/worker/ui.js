@@ -162,7 +162,7 @@ function signin(create = false) {
       });
       dialog.close();
       await reload();
-      if (state.signedIn && location.hash !== "#account")
+      if (state.signedIn && ["", "#home"].includes(location.hash))
         location.hash = "account";
     } catch (err) {
       f.querySelector("output").textContent = err.message;
@@ -285,19 +285,19 @@ function gated(title, copy) {
   $("#sign").onclick = () => signin();
   $("#create").onclick = () => signin(true);
 }
-const sample = new Chess();
-for (const san of "e4 e5 Nf3 d6 d4 Bg4 dxe5 Bxf3 Qxf3 dxe5 Bc4 Nf6 Qb3 Qe7 Nc3 c6 Bg5 b5 Nxb5 cxb5 Bxb5+ Nbd7 O-O-O Rd8 Rxd7 Rxd7 Rd1 Qe6 Bxd7+ Nxd7 Qb8+ Nxb8 Rd8#".split(
-  " ",
-))
-  sample.move(san);
-const demo = {
-  id: "",
-  moves: sample
-    .history({ verbose: true })
-    .map((m) => m.lan)
-    .join(" "),
-  outcome: "White wins",
+const home = document.createDocumentFragment();
+const pages = {
+  home: "Chess camera for Android",
+  account: "Account",
+  reports: "Corrections",
+  inbox: "Review",
+  privacy: "Privacy",
+  changes: "Changelog",
+  replays: "Replays",
 };
+function showHome() {
+  if (!root.querySelector(".hero")) root.replaceChildren(home);
+}
 const boardData = (g) =>
   g
     .board()
@@ -337,8 +337,26 @@ function stop() {
   }
 }
 function replays() {
-  const games = state.games || [],
-    g = games.find((x) => x.id === active) || demo;
+  if (!state.signedIn)
+    return gated("Replays", "Sign in to replay games saved from your phone.");
+  const games = state.games || [];
+  if (!games.length) {
+    const linked = !!state.phone?.paired;
+    root.innerHTML =
+      '<section class="narrow"><h1>Replays</h1><div class="emptyLibrary">' +
+      icon(History, 38) +
+      "<h2>No saved games yet</h2>" +
+      (linked
+        ? '<p>Open a game in Knightspeed. In Settings, choose Account &amp; privacy, then Save replay online.</p><button id="refresh">' +
+          icon(RefreshCcw, 18) +
+          "Refresh</button>"
+        : '<p>Pair your phone to save a game from Knightspeed.</p><a class="btn primary" href="#account">Pair phone</a>') +
+      "</div></section>";
+    if (linked) $("#refresh").onclick = reload;
+    return;
+  }
+  const g = games.find((x) => x.id === active) || games[0];
+  active = g.id;
   const chess = new Chess(g.fen),
     frames = [boardData(chess)],
     moves = [];
@@ -347,10 +365,10 @@ function replays() {
     moves.push(x);
     frames.push(boardData(chess));
   }
-  let pos = g.id ? moves.length : 17,
+  let pos = moves.length,
     flipped = false;
-  const white = g.id ? "White" : "Paul Morphy",
-    black = g.id ? "Black" : "Duke & Count";
+  const white = "White",
+    black = "Black";
   const turn = (c, n) =>
     '<div class="player" id="player' +
     c +
@@ -363,11 +381,9 @@ function replays() {
     '</strong><span class="turn">To move</span></div>';
   root.innerHTML =
     '<div class="title"><h1>' +
-    (g.id ? "Game replay" : "The Opera Game") +
-    "</h1>" +
-    (g.id
-      ? "<small>" + day(g.created) + "</small>"
-      : '<span class="badge">Sample game</span>') +
+    "Game replay</h1><small>" +
+    day(g.created) +
+    "</small>" +
     '<button id="library">' +
     icon(FolderOpen) +
     "My games" +
@@ -379,7 +395,8 @@ function replays() {
     '</section><aside><section class="card score"><div class="row paneltitle"><h2>' +
     icon(List) +
     'Moves</h2><span class="meta">' +
-    (g.id ? icon(Clock3, 16) + esc(g.clock) : "Paris, 1858") +
+    icon(Clock3, 16) +
+    esc(g.clock) +
     "</span>" +
     btn("flip", FlipVertical2, "Flip board", "round") +
     '</div><div class="cols"><span></span><b>White</b><b>Black</b></div><div id="moves"></div><div class="playback"><div class="row"><strong id="step"></strong><small id="outcome">' +
@@ -393,14 +410,10 @@ function replays() {
     btn("next", ChevronRight, "Next move") +
     btn("last", SkipForward, "End") +
     '</div></div></section><div class="card connect">' +
-    (g.id
-      ? '<button id="pgn">' +
-        icon(FileDown) +
-        "Export PGN</button>" +
-        btn("deleteGame", Trash2, "Delete replay", "round red")
-      : '<span class="device">' +
-        icon(Smartphone, 24) +
-        '</span><div><strong>Android app</strong><small>Save your games here</small></div><button id="link">Pair phone</button>') +
+    '<button id="pgn">' +
+    icon(FileDown) +
+    "Export PGN</button>" +
+    btn("deleteGame", Trash2, "Delete replay", "round red") +
     "</div></aside></div>";
   const list = $("#moves");
   list.innerHTML = moves
@@ -441,7 +454,11 @@ function replays() {
         "active",
         !end && c === (moves[pos]?.color || chess.turn()),
       );
-    $("#step").textContent = "Ply " + pos + " of " + moves.length;
+    $("#step").textContent = pos
+      ? "Move " +
+        m.before.split(" ")[5] +
+        (m.color === "w" ? ", White" : ", Black")
+      : "Start";
     $("#scrub").value = pos;
     $("#scrub").style.setProperty("--pos", (pos / moves.length) * 100 + "%");
     $("#first").disabled = $("#prev").disabled = !pos;
@@ -478,11 +495,10 @@ function replays() {
     timer = setInterval(() => draw(pos + 1), 1050);
   };
   $("#library").onclick = () => {
-    if (!state.signedIn) return signin();
     modal(
       "My games",
       '<div class="games">' +
-        [...games, demo]
+        games
           .map(
             (x, i) =>
               '<button data-game="' +
@@ -490,23 +506,18 @@ function replays() {
               '">' +
               icon(History) +
               "<span>" +
-              (x.id
-                ? day(x.created) +
-                  "<small>" +
-                  x.outcome +
-                  " / " +
-                  x.moves.split(" ").length +
-                  " plies</small>"
-                : "The Opera Game") +
+              day(x.created) +
+              "<small>" +
+              x.outcome +
+              " / " +
+              x.moves.split(" ").length +
+              " half-moves</small>" +
               "</span>" +
               (g.id === x.id ? icon(Check) : "") +
               "</button>",
           )
           .join("") +
-        "</div>" +
-        (games.length
-          ? ""
-          : '<p>Open Account & privacy on your phone to save a replay.</p><a class="btn" href="#account">Pair phone</a>'),
+        "</div>",
     );
     $(".games").onclick = (e) => {
       const b = e.target.closest("button");
@@ -518,28 +529,24 @@ function replays() {
       }
     };
   };
-  if (g.id) {
-    $("#pgn").onclick = () => {
-      const a = document.createElement("a");
-      a.download = "Knightspeed.pgn";
-      a.href = URL.createObjectURL(
-        new Blob([chess.pgn()], { type: "application/x-chess-pgn" }),
-      );
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-    };
-    $("#deleteGame").onclick = () =>
-      confirm(
-        "Delete replay?",
-        "The game on your phone will stay there.",
-        async () => {
-          await api("delete-game", { id: g.id });
-          active = "";
-        },
-      );
-  } else
-    $("#link").onclick = () =>
-      state.signedIn ? (location.hash = "account") : signin();
+  $("#pgn").onclick = () => {
+    const a = document.createElement("a");
+    a.download = "Knightspeed.pgn";
+    a.href = URL.createObjectURL(
+      new Blob([chess.pgn()], { type: "application/x-chess-pgn" }),
+    );
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $("#deleteGame").onclick = () =>
+    confirm(
+      "Delete replay?",
+      "The game on your phone will stay there.",
+      async () => {
+        await api("delete-game", { id: g.id });
+        active = "";
+      },
+    );
   draw(pos);
 }
 async function reports(admin, key) {
@@ -718,8 +725,22 @@ function route() {
   const key = ++routeKey;
   stop();
   dialog.close();
-  window.scrollTo(0, 0);
-  const page = location.hash.slice(1) || "replays";
+  if (document.body.dataset.page !== "home" || location.hash)
+    window.scrollTo(0, 0);
+  const keyName = location.hash.slice(1);
+  const page =
+    Object.hasOwn(pages, keyName) && (keyName !== "inbox" || state.admin)
+      ? keyName
+      : "home";
+  if (page !== "home" && root.querySelector(".hero"))
+    home.append(...root.childNodes);
+  root.removeAttribute("aria-busy");
+  document.body.dataset.page = page;
+  document.title = "Knightspeed | " + pages[page];
+  $("#account").setAttribute(
+    "aria-label",
+    state.signedIn ? "Account" : "Sign in",
+  );
   $("#nav").innerHTML = [
     ["replays", "Replays", History],
     ["reports", "Corrections", ScanLine],
@@ -752,7 +773,8 @@ function route() {
     reports(page === "inbox", key).catch((err) => {
       if (key === routeKey) root.textContent = err.message;
     });
-  else replays();
+  else if (page === "replays") replays();
+  else showHome();
 }
 async function reload() {
   try {
@@ -764,6 +786,12 @@ async function reload() {
   }
   route();
 }
+if (Object.hasOwn(pages, location.hash.slice(1)) && location.hash !== "#home") {
+  home.append(...root.childNodes);
+  document.body.dataset.page = "loading";
+  root.setAttribute("aria-busy", "true");
+}
+$("#download").setAttribute("aria-label", "Download APK");
 $("#download").innerHTML = icon(Download, 18) + "<span>Download APK</span>";
 window.addEventListener("keydown", (e) => {
   if (!dialog.open && $("#play") && e.target.tagName !== "INPUT") {

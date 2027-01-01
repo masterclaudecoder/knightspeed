@@ -6,7 +6,8 @@
 }
 :root {
   color-scheme: dark;
-  --bg: #201f1d;
+  --bg: #1b1b18;
+  --measure: min(88%, 1200px);
   --card: #2a2926;
   --line: #403f39;
   --text: #f7f6f1;
@@ -81,7 +82,7 @@ svg {
   background: #bae988;
 }
 header {
-  background: #242320;
+  background: #171714;
   border-bottom: 1px solid #373631;
 }
 .top,
@@ -863,5 +864,465 @@ summary span {
       opacity: 0.75;
       transform: translateY(3px);
     }
+  }
+}
+
+/* Public entry and player navigation */
+.top,
+footer {
+  width: var(--measure);
+  max-width: none;
+  padding-inline: 0;
+}
+.top {
+  gap: clamp(24px, 5vw, 88px);
+}
+.brand {
+  font-weight: 950;
+  letter-spacing: -0.055em;
+}
+#account {
+  padding-inline: 12px;
+  border: 1px solid #ffffff38;
+  border-radius: 9px;
+}
+#account:hover {
+  background: #ffffff0a;
+}
+nav {
+  gap: clamp(18px, 2.6vw, 46px);
+}
+nav a {
+  font-weight: 750;
+  font-size: 1rem;
+}
+nav a svg {
+  display: none;
+}
+[data-page="home"] #download {
+  display: none;
+}
+[data-page="home"] #main {
+  width: 100%;
+  padding: 0;
+}
+[data-page="home"] #account span {
+  display: block;
+}
+[data-page="home"] .top {
+  gap: clamp(26px, 5.2vw, 92px);
+}
+[data-page="home"] .actions {
+  margin-left: 0;
+}
+[data-page="home"] nav {
+  margin-left: auto;
+}
+[data-page="home"] #account {
+  padding-inline: 16px;
+}
+[data-page="home"] .brand {
+  margin-right: auto;
+}
+.hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #10110e;
+  display: grid;
+  align-items: center;
+  min-height: clamp(560px, 46vw, 760px);
+  border-bottom: 1px solid var(--line);
+}
+.scene {
+  position: absolute;
+  z-index: -1;
+  width: max(75%, 860px);
+  aspect-ratio: 3/2;
+  left: min(73%, calc(50% + 350px));
+  top: 50%;
+  transform: translate(-62.5%, -50%);
+  color: var(--accent);
+}
+.scene img,
+.scene svg,
+.scene:after {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  inset: 0;
+}
+.scene:after {
+  content: "";
+  background: linear-gradient(
+    90deg,
+    #10110e 0%,
+    rgba(16, 17, 14, 0.94) 11%,
+    rgba(16, 17, 14, 0.64) 24%,
+    transparent 49%
+  );
+}
+.scene svg {
+  z-index: 1;
+  filter: drop-shadow(0 1px 3px #18150755);
+}
+.intro {
+  width: var(--measure);
+  margin: auto;
+  padding: 64px 0;
+}
+.intro h1 {
+  font-size: clamp(4.15rem, 6.7vw, 7rem);
+  font-weight: 950;
+  letter-spacing: -0.058em;
+  line-height: 0.99;
+  color: #faf8ed;
+}
+.intro p {
+  margin: 24px 0 32px;
+  max-width: min(43%, 433px);
+  color: #d5d4cb;
+  font-weight: 600;
+  font-size: clamp(1.075rem, 1.42vw, 1.27rem);
+  line-height: 1.55;
+}
+.install {
+  min-height: 58px;
+  gap: 12px;
+  padding: 0 26px;
+  font-size: 1.12rem;
+  font-weight: 850;
+  border-radius: 10px;
+}
+.intro small {
+  display: block;
+  margin-top: 18px;
+  font-weight: 650;
+}
+.intro small span {
+  margin: 0 5px;
+  color: #777970;
+}
+.guide {
+  margin: 0 auto;
+  width: var(--measure);
+  padding: clamp(44px, 5vw, 80px) 0;
+  display: grid;
+  grid-template-columns: 39% 1fr;
+  gap: 5%;
+}
+.guide h2 {
+  display: block;
+  line-height: 1.1;
+  letter-spacing: -0.045em;
+  font-size: clamp(2rem, 3vw, 2.7rem);
+  font-weight: 950;
+  padding-top: 10px;
+}
+.guide details {
+  border-bottom: 1px solid var(--line);
+}
+.guide summary {
+  padding: 20px 0;
+  justify-content: space-between;
+  font-size: 1.12rem;
+  font-weight: 850;
+}
+.guide summary::-webkit-details-marker {
+  display: none;
+}
+.guide summary:after {
+  content: "";
+  background:
+    linear-gradient(currentColor, currentColor) center/100% 2px no-repeat,
+    linear-gradient(currentColor, currentColor) center/2px 100% no-repeat;
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+  flex: none;
+  margin-right: 4px;
+}
+.guide details[open] summary:after {
+  background-size:
+    100% 2px,
+    0% 0%;
+}
+.guide summary:hover,
+.guide a {
+  color: var(--accent);
+}
+.guide a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.guide p {
+  color: var(--muted);
+  max-width: 56ch;
+  line-height: 1.6;
+  margin: -3px 24px 22px 0;
+}
+.emptyLibrary {
+  text-align: center;
+  padding: 72px 0;
+}
+.emptyLibrary > svg {
+  color: var(--accent);
+  margin-bottom: 12px;
+}
+.emptyLibrary h2 {
+  justify-content: center;
+}
+.emptyLibrary p {
+  color: var(--muted);
+  margin: 10px auto 24px;
+  max-width: 40ch;
+}
+@media (min-width: 1700px) {
+  .scene {
+    left: calc(50% + 350px);
+    width: min(80%, 1580px);
+  }
+  .scene:after {
+    background: linear-gradient(
+      90deg,
+      #10110e,
+      #10110eee 20%,
+      transparent 50%,
+      transparent 89%,
+      #10110e 100%
+    );
+  }
+}
+@media (max-width: 1100px) {
+  body {
+    --measure: 92%;
+  }
+  .top {
+    gap: 18px;
+  }
+  nav {
+    gap: 16px;
+  }
+  nav a {
+    font-size: 0.95rem;
+  }
+  [data-page="home"] .top {
+    gap: 24px;
+  }
+  .intro p {
+    max-width: 45%;
+  }
+}
+@media (max-width: 960px) {
+  body:not([data-page="home"]) .top {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-top: 10px;
+  }
+  body:not([data-page="home"]) nav {
+    width: 100%;
+    order: 3;
+    justify-content: space-around;
+  }
+  body:not([data-page="home"]) nav a {
+    min-height: 50px;
+  }
+}
+@media (max-width: 850px) {
+  [data-page="home"] .top {
+    gap: 4px;
+  }
+  #nav {
+    width: 100%;
+    gap: 16px;
+    justify-content: space-between;
+    overflow: auto;
+  }
+  .intro h1 {
+    font-size: clamp(3.2rem, 7.5vw, 4.2rem);
+  }
+  .scene {
+    width: 810px;
+    left: 75%;
+  }
+  .scene:after {
+    background: linear-gradient(
+      90deg,
+      #10110e 0%,
+      #10110eef 23%,
+      #10110ea6 36%,
+      transparent 51%
+    );
+  }
+  .intro {
+    padding-block: 40px;
+  }
+  .intro p {
+    max-width: 47%;
+  }
+  .hero {
+    min-height: 530px;
+  }
+}
+@media (max-width: 700px) {
+  body {
+    --measure: 89%;
+  }
+  .hero {
+    display: block;
+    min-height: 0;
+  }
+  .scene {
+    position: relative;
+    top: 0;
+    left: 50%;
+    width: 135%;
+    transform: translateX(-62.5%);
+    margin-top: -7vw;
+    margin-bottom: -13vw;
+  }
+  .scene:after {
+    background: linear-gradient(
+      0deg,
+      #10110e 1%,
+      rgba(16, 17, 14, 0.7) 10%,
+      transparent 24%
+    );
+  }
+  .intro {
+    padding: 0 0 38px;
+  }
+  .intro h1 {
+    font-size: clamp(3.05rem, 12.7vw, 4.75rem);
+  }
+  .intro p {
+    max-width: 39ch;
+    margin: 16px 0 22px;
+    font-size: 1.045rem;
+    line-height: 1.48;
+  }
+  .intro small {
+    font-size: 0.875rem;
+  }
+  .guide {
+    display: block;
+    padding: 36px 0 48px;
+  }
+  .guide h2 {
+    padding: 0 0 12px;
+  }
+  .guide summary {
+    font-size: 1.04rem;
+  }
+  .install {
+    min-height: 54px;
+    width: 100%;
+    max-width: 380px;
+  }
+  .actions {
+    gap: 6px;
+  }
+  [data-page="home"] #account {
+    min-height: 42px;
+    padding-inline: 12px;
+  }
+  .top {
+    min-height: 0;
+  }
+  nav a {
+    font-size: 0.925rem;
+  }
+  #nav {
+    gap: 12px;
+  }
+  footer {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 550px) {
+  [data-page="home"] #account span {
+    max-width: 92px;
+  }
+  .intro small {
+    text-align: center;
+  }
+  .install {
+    max-width: none;
+  }
+  body:not([data-page="home"]) #account {
+    padding: 0;
+    border-color: transparent;
+  }
+  [data-page="home"] #account {
+    font-size: 0.9rem;
+  }
+}
+@media (max-width: 400px) {
+  body {
+    --measure: 91%;
+  }
+  #nav {
+    gap: 10px;
+  }
+  #nav a {
+    font-size: 0.875rem;
+  }
+  .intro small span {
+    margin-inline: 2px;
+  }
+  .intro p {
+    font-size: 1rem;
+  }
+  .install {
+    font-size: 1.03rem;
+  }
+  [data-page="home"] #account svg {
+    display: none;
+  }
+  [data-page="home"] #account span {
+    max-width: 78px;
+  }
+  [data-page="home"] #account {
+    padding-inline: 10px;
+  }
+  .actions .btn {
+    padding: 0 7px;
+  }
+  footer span {
+    width: 100%;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene svg {
+    animation: focus-knight 0.55s ease-out both;
+  }
+  @keyframes focus-knight {
+    0% {
+      opacity: 0;
+      transform: scale(1.09);
+    }
+    100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+}
+
+@media (max-width: 355px) {
+  body:not([data-page="home"]) .brand {
+    font-size: 1.04rem;
+  }
+  body:not([data-page="home"]) .brand svg {
+    width: 24px;
+  }
+  #nav a {
+    font-size: 0.875rem;
+  }
+  #download span {
+    font-size: 0;
+  }
+  #download span:before {
+    content: "APK";
+    font-size: 0.875rem;
   }
 }

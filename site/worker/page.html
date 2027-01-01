@@ -3,24 +3,131 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#201f1d" />
-    <title>Knightspeed</title>
+    <meta name="theme-color" content="#161612" />
+    <title>Knightspeed | Chess camera for Android</title>
+    <meta
+      name="description"
+      content="Track moves on a physical chessboard with your Android camera. Run both clocks, replay your games and analyze with Stockfish 19 offline."
+    />
+    <link rel="icon" href="/knight.svg" type="image/svg+xml" />
+    <link
+      rel="preload"
+      href="/font.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
     <link rel="stylesheet" href="/style.css" />
     <script defer src="/ui.js"></script>
   </head>
-  <body>
+  <body data-page="home">
     <header>
       <div class="top">
-        <a class="brand" href="#replays"><!--logo-->Knightspeed</a>
-        <nav id="nav"></nav>
+        <a class="brand" href="#home" aria-label="Knightspeed home"
+          ><!--logo-->Knightspeed</a
+        >
+        <nav id="nav" aria-label="Main">
+          <a href="#replays">Replays</a><a href="#reports">Corrections</a
+          ><a href="#changes">Changelog</a>
+        </nav>
         <div class="actions">
           <a class="btn primary" href="/download" id="download" download
             >Download APK</a
-          ><button id="account">Sign in</button>
+          >
+          <button id="account" aria-label="Sign in">Sign in</button>
         </div>
       </div>
     </header>
-    <main id="main"></main>
+    <main id="main">
+      <section class="hero" aria-labelledby="headline">
+        <div class="scene" aria-hidden="true">
+          <img
+            src="/knight.webp"
+            alt=""
+            width="1536"
+            height="1024"
+            fetchpriority="high"
+          />
+          <svg
+            viewBox="0 0 1536 1024"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="4"
+            stroke-linecap="round"
+          >
+            <path
+              d="M748 211v-52q0-16 16-16h52 M1103 143h52q16 0 16 16v52 M1171 759v52q0 16-16 16h-52 M816 827h-52q-16 0-16-16v-52"
+            />
+          </svg>
+        </div>
+        <div class="intro">
+          <h1 id="headline">Your board,<br />on replay.</h1>
+          <p>
+            Point your Android camera at the chessboard. Knightspeed tracks
+            moves, switches the clocks and lets you review the game with
+            Stockfish 19.
+          </p>
+          <a href="/download" class="btn primary install" download>
+            <svg
+              width="23"
+              height="23"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 3v12m-5-5 5 5 5-5M4 16v3q0 2 2 2h12q2 0 2-2v-3" />
+            </svg>
+            Download for Android
+          </a>
+          <small
+            >APK 3.1 <span>/</span> Android 8+ <span>/</span> Works
+            offline</small
+          >
+        </div>
+      </section>
+      <section class="guide" aria-labelledby="guide-title">
+        <h2 id="guide-title">Your first game</h2>
+        <div>
+          <details>
+            <summary>Where should I put my phone?</summary>
+            <p>
+              Use a stand above one corner. Keep all four corners in view and
+              check that the far pawns are visible. Move the board away from
+              glare.
+            </p>
+          </details>
+          <details>
+            <summary>How do I start tracking?</summary>
+            <p>
+              Set up the starting position. Open Camera and check that the
+              corner labels match your board. Tap Track, then play. If the stand
+              shifts, wait for the grid to settle.
+            </p>
+          </details>
+          <details>
+            <summary>Can I play without an account?</summary>
+            <p>
+              Yes. Both clocks, move tracking and Stockfish run on your phone.
+              Correction reports and board photos are off by default.
+              <a href="#privacy">Privacy settings</a>
+            </p>
+          </details>
+          <details>
+            <summary>How do I replay a game here?</summary>
+            <p>
+              <a href="#account">Get a pairing code</a> and enter it under
+              Settings, Account &amp; privacy on Android. Open a game and choose
+              Save replay online in the same settings. Only the moves, starting
+              position and clock details are saved.
+            </p>
+          </details>
+        </div>
+      </section>
+    </main>
     <footer>
       <span>Knightspeed 3.1</span><a href="#privacy">Privacy</a
       ><a href="/source" download>Source</a><a href="/licenses">Licenses</a>

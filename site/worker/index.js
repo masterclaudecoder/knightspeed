@@ -255,6 +255,7 @@ async function handle(r, e, ctx) {
       },
     );
   }
+  if (p === "/knight.svg") return response(ASSETS.logo, "image/svg+xml");
   if (p === "/ui.js")
     return response(ASSETS.app, "text/javascript;charset=utf-8");
   if (p === "/style.css") return response(ASSETS.css, "text/css;charset=utf-8");
@@ -263,7 +264,11 @@ async function handle(r, e, ctx) {
   if (Object.hasOwn(ASSETS.images, p.slice(1)))
     return response(
       bytes(ASSETS.images[p.slice(1)]),
-      p.endsWith("woff2") ? "font/woff2" : "image/png",
+      p.endsWith("woff2")
+        ? "font/woff2"
+        : p.endsWith(".webp")
+          ? "image/webp"
+          : "image/png",
       { "cache-control": "public,max-age=86400" },
     );
   if (["/api/publish", "/download", "/source", "/api/release"].includes(p))
