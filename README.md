@@ -1,14 +1,14 @@
-# Knightspeed 3.1.1
+# Knightspeed 3.2
 
-The Android app is in android/ (ae18972), and the Sites Worker is in site/ (60c09e1). Each folder has its own setup instructions. Application signing keys, passwords, production data and site secrets are excluded.
+The Android app is in android/ (bcbf47d), and the Sites Worker is in site/ (5b68a8e). Each folder has its own setup instructions. Application signing keys, passwords, production data and site secrets are excluded.
 
-The live site is https://knightspeed.carefulwasp1.chatgpt.site. Only the current Android release and its corresponding source are publicly downloadable. This combined repository is private.
+The live site is https://knightspeed.carefulwasp1.chatgpt.site. The install buttons prefer the matching GitHub release when it is public. Sites also hosts a copy of the current Android release and corresponding source.
 
 See [the December research and interface checks](site/DESIGN.md) and [the reproducible data analysis](site/research/december.py).
 
 ## Publishing
 
-Use the original Android signing key to produce an update. Check the package and signer with aapt and apksigner. Prepare Knightspeed-3.1.1.apk and Knightspeed-3.1.1-source.zip in the same folder. From that folder run python /path/to/publish.py with requests installed. The script prompts for RELEASE_KEY and checks both files against fresh public downloads. For a new release update the version in the app, site validation and changelog, and the publishing script before deploying. Rotate the upload secret in Sites if needed. Keep AUTH_PEPPER stable.
+Use the original Android signing key to produce an update. Check the package and signer with aapt and apksigner. Prepare Knightspeed-3.2.apk and Knightspeed-3.2-source.zip in the same folder. From that folder run python /path/to/publish.py with requests installed. The script prompts for RELEASE_KEY and checks both files against fresh public downloads. For a new release update the version in the app, site validation and changelog, and the publishing script before deploying. Rotate the upload secret in Sites if needed. Keep AUTH_PEPPER stable.
 
 ## Player data
 

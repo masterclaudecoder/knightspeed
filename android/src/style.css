@@ -2154,3 +2154,102 @@ dialog h2 .mini ~ button {
 #ksInfo {
   color: #b4dd81;
 }
+
+.actionRow {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin: 12px 0;
+}
+.actionRow > * {
+  padding: 0 4px;
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  min-height: 46px;
+  font-size: var(--caption);
+}
+#scanActions select {
+  text-align: center;
+}
+#scanActions + #invalid {
+  display: block;
+  min-height: 1.4em;
+}
+#endGame {
+  margin-top: 0;
+}
+#fullHint {
+  display: block;
+  margin: -5px 0 14px;
+}
+dialog .preference,
+dialog #sounds {
+  background: #393833;
+  padding: 0 12px;
+  margin: 9px 0;
+}
+dialog .preference[open],
+dialog #sounds[open] {
+  padding-bottom: 12px;
+}
+dialog .preference summary,
+dialog #sounds summary {
+  padding: 0;
+  min-height: 50px;
+}
+dialog .preference .wide {
+  margin: 5px 0;
+  background: #484740;
+}
+dialog .preference small {
+  display: block;
+  margin: 4px 0;
+}
+#sharingState {
+  font-size: var(--caption);
+  color: var(--muted);
+}
+#sounds .vibration {
+  display: flex;
+  justify-content: space-between;
+}
+#sounds #haptics {
+  width: 22px;
+}
+#idle small {
+  text-align: center;
+  max-width: 90%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #idle:not([data-stage="done"]) .beam {
+    animation: scanLine 2.8s ease-in-out infinite alternate;
+  }
+  #idle[data-stage="opening"] .beam {
+    animation-duration: 0.72s;
+  }
+  #idle[data-stage="opening"] .finderArt {
+    animation: focusIn 1.4s ease-in-out infinite alternate;
+  }
+  @keyframes scanLine {
+    0% {
+      transform: translateY(-60px);
+      opacity: 0.28;
+    }
+    45%,
+    70% {
+      opacity: 1;
+    }
+    100% {
+      transform: translateY(60px);
+      opacity: 0.42;
+    }
+  }
+  @keyframes focusIn {
+    to {
+      transform: scale(0.94);
+      opacity: 0.76;
+    }
+  }
+}

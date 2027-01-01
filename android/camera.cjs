@@ -87,6 +87,7 @@ const { chromium } = require("playwright"),
     assert.deepEqual(stats.slice(0, 3), [60, "1", 0]);
     console.log("Simulated camera frames over 1.2 seconds", stats[3]);
     await p.click("#settings");
+    await p.click("#lighting summary");
     assert(await p.isChecked("#lowLight"));
     await p.click("#lamp");
     await p.waitForSelector('#lamp[aria-pressed="true"]');
@@ -153,16 +154,71 @@ const { chromium } = require("playwright"),
     assert.equal(await p.locator(".square.last").count(), 0);
     assert.equal(await p.textContent("#clockw"), "10:00");
     await p.click("#settings");
+    await p.click("#lighting summary");
     await p.selectOption("#trackMode", "full");
     await p.click("#lamp");
     await p.click("#close");
     await p.waitForSelector('#status:text("Adjusting light")');
     await p.waitForSelector('#status:text("Tracking")');
     assert.equal(await p.locator(".square.last").count(), 0);
-    await p.evaluate(() => draw(4));
+    await p.evaluate(() => {
+      window.cues = [];
+      const orig = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        cues.push(Math.round(this.buffer.duration * 1000));
+        return orig.apply(this, args);
+      };
+      draw(4);
+    });
     await p.waitForSelector("[data-s=e4] img", { state: "attached" });
     await p.waitForTimeout(1200);
     assert.notEqual(await p.textContent("#clockb"), "10:00");
+    assert.deepEqual(await p.evaluate(() => cues.slice(0, 2)), [38, 66]);
+    async function held() {
+      const before = await p.textContent("#clockb");
+      await p.waitForTimeout(1200);
+      assert.equal(await p.textContent("#clockb"), before);
+    }
+    await p.click("#settings");
+    await held();
+    await p.click("#close");
+    await p.click("#line");
+    await p.waitForSelector("dialog[open]");
+    await held();
+    await p.click("#close");
+    for (const n of [3, 4, 2]) {
+      await p.click("nav button:nth-child(" + n + ")");
+      await p.waitForSelector("nav button.active:nth-child(" + n + ")");
+      await held();
+    }
+    await p.click("nav button:first-child");
+    await p.waitForSelector("#finder.stream");
+    const resume = await p.textContent("#clockb");
+    await p.waitForTimeout(1200);
+    assert.notEqual(await p.textContent("#clockb"), resume);
+    await p.click("#run");
+    await p.click("#settings");
+    await p.click("#close");
+    await held();
+    await p.click("#settings");
+    await p.click("#endGame");
+    await p.click("#stay");
+    assert.equal(await p.locator("#finder.stream").count(), 1);
+    await p.click("#settings");
+    await p.click("#endGame");
+    await p.click("#finish");
+    await p.waitForSelector("#review");
+    assert.equal(
+      await p.evaluate(() => JSON.parse(localStorage.archives)[0].rows[0].lan),
+      "e2e4",
+    );
+    assert.equal(
+      await p.evaluate(() => JSON.parse(localStorage.current).rows.length),
+      0,
+    );
+    console.log(
+      "Background holds, manual pause, feedback and explicit finish passed",
+    );
     console.log(
       "Camera calibration, illegal move rejection, e4 and clock switch passed",
     );

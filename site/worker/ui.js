@@ -203,7 +203,7 @@ function account() {
     icon(Smartphone) +
     "Android</h2><small>" +
     (linked ? "Paired" : "Not paired") +
-    '</small></div><p>In Knightspeed, open Settings and select Account & privacy.</p><div id="pairing"></div><div class="row"><button class="primary" id="pair">' +
+    '</small></div><p>In Knightspeed, open Settings and select Telemetry & account.</p><div id="pairing"></div><div class="row"><button class="primary" id="pair">' +
     (linked ? "Replace phone" : "Get pairing code") +
     "</button>" +
     (linked ? '<button id="unlink">Unpair</button>' : "") +
@@ -395,7 +395,7 @@ function replays() {
       icon(History, 38) +
       "<h2>No saved games yet</h2>" +
       (linked
-        ? '<p>Open a game in Knightspeed. In Settings, choose Account &amp; privacy, then Save replay online.</p><button id="refresh">' +
+        ? '<p>Open a game in Knightspeed. In Settings, choose Telemetry &amp; account, then Save replay online.</p><button id="refresh">' +
           icon(RefreshCcw, 18) +
           "Refresh</button>"
         : '<p>Pair your phone to save a game from Knightspeed.</p><a class="btn primary" href="#account">Pair phone</a>') +
@@ -621,7 +621,7 @@ async function reports(admin, key) {
       "</h2>" +
       (admin
         ? ""
-        : '<p>Sharing is optional. Manage it on your phone under Settings, Account & privacy.</p><a class="btn" href="#account">Phone settings</a>') +
+        : '<p>Sharing is optional. Manage it on your phone under Settings, Telemetry & account.</p><a class="btn" href="#account">Phone settings</a>') +
       "</div>";
     return;
   }
@@ -714,6 +714,28 @@ async function reports(admin, key) {
 }
 function changes() {
   const versions = [
+    [
+      "3.2",
+      [
+        "Haptic feedback when moves register",
+        "Processing sound with its own volume control",
+        "Back and Rescan in the position editor",
+        "End game with saved analysis",
+      ],
+      [
+        "Clocks running outside the camera or behind menus",
+        "Editing a scan clearing all pieces",
+        "Move sounds muted on new installs",
+      ],
+      [
+        "Faster registration for clear moves",
+        "Shorter sounds from new recording clips",
+        "Camera guidance follows the current game",
+        "Telemetry and sound controls near the top of Settings",
+        "Download buttons prefer a verified GitHub release",
+      ],
+      ["Automatic questions about empty squares"],
+    ],
     [
       "3.1.1",
       ["Camera placement guide on the website", "Resumable Android downloads"],

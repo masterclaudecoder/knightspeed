@@ -1,4 +1,4 @@
-# Knightspeed 3.1.1
+# Knightspeed 3.2
 
 Android 8 or later with an up-to-date Android System WebView. The APK is signed with a local development key. No account or network is required. Games stay on the device unless you explicitly save a replay. Clearing app storage removes local copies.
 
@@ -6,7 +6,7 @@ This release uses the original Astra Android identity and signing key. Install K
 
 ## Account and privacy
 
-Open Settings and expand Account & privacy. Visit https://knightspeed.carefulwasp1.chatgpt.site/#account, create a username and password or sign in with ChatGPT, then request a five-minute code. Enter the code in the Android app. Replacing the phone invalidates the previous pairing. Pairing never enables sharing. To save a replay, select the current game or open an archived game, then use Save replay online in Settings. It sends moves, starting position, time control and any clock flag. No video or photos are attached to a replay. Save again to update the same move sequence.
+Open Settings and expand Telemetry & account. Visit https://knightspeed.carefulwasp1.chatgpt.site/#account, create a username and password or sign in with ChatGPT, then request a five-minute code. Enter the code in the Android app. Replacing the phone invalidates the previous pairing. Pairing never enables sharing. To save a replay, select the current game or open an archived game, then use Save replay online in Settings. It sends moves, starting position, time control and any clock flag. No video or photos are attached to a replay. Save again to update the same move sequence.
 
 Share corrections is optional. When enabled it submits board states when a camera move is added, a camera undo is confirmed, a live board edit changes the game, or a corrected scan is applied. These examples can include ordinary takebacks. The site stores both arrangements, event type, tracking mode, version and submission time. A second opt-in permits a single 320 by 320 JPEG of the board from before the change, only when a suitable frame is available. If the grid is misplaced it could show a hand or background. No offline photo queue is used. See Corrections to inspect and remove your data. Turning off sharing applies to new reports. The site blocks photo reads at seven days and deletes them on review or cleanup. Reports and games can be removed separately or by deleting your account.
 
@@ -24,9 +24,11 @@ Low-light boost starts on. It measures board brightness before tracking, reduces
 
 ## Sound and move feedback
 
-Settings opens three volume sliders under Sounds. Only large action buttons play a sound by default. Three 50–54 ms wood and switch edits alternate on completed clicks. Release a slider to audition its sound. Scrolling, board taps, navigation and small controls are silent. Clock switches and move grades can be enabled separately. The app preserves a previous mute on button clicks.
+Settings opens Sound & touch with four independent levels. Buttons, processing, move registration, move grades and haptics default on. Previously saved levels and mutes are kept. Scrolls and navigation are silent. Android system haptic preferences apply.
 
-Under Move indicators, choose Ski trails, Classic or Off. One to three stripes mark Good, Excellent and Best. Blue peaks mark Great and Brilliant. Yellow, orange and red diamonds show Inaccuracy, Mistake and Blunder. A crossed diamond marks a Miss. Book, Forced and Tricky come last. The legend in Analysis shows all 12 grades. Off hides live feedback. Grades remain available for review.
+Clocks count down only on the unobstructed Camera tab. Board, Analysis, History, menus and dialogs hold both clocks and suspend automatic move entry. A manually paused clock stays paused. A result freezes the clock and starts deeper analysis. Tap End game to save and review.
+
+Under Analysis & indicators, open Move indicators and choose Ski trails, Classic or Off. One to three stripes mark Good, Excellent and Best. Blue peaks mark Great and Brilliant. Yellow, orange and red diamonds show Inaccuracy, Mistake and Blunder. A crossed diamond marks a Miss. Book, Forced and Tricky come last. The legend in Analysis shows all 12 grades. Off hides live feedback. Grades remain available for review.
 
 The active player's background fades to green. A pause symbol beside the time shows a stopped clock. Tap the underlined last move to see the piece, origin, destination, capture and check. Played and Best compare positions on the same board. A blue arrow shows the move played, green shows a best move. Attacks overlays up to three distinct squares the opponent can capture on the next turn, prioritizing high-value targets. Red arrows show legal replies whether or not they are good moves. The list button jumps to the move record. Analysis also has a tappable evaluation chart and expandable tactics and grade counts.
 
@@ -40,7 +42,7 @@ See [replay results and 3D test instructions](training/validation.md). The simul
 
 ## Tracking logs
 
-Turn on Record tracking log in Settings before playing. Save log exports a JSON file using the Android file picker. Export after play because leaving the app pauses the clock and closes the camera. Clear log removes the local entries. Switch recording off to stop collecting new events. The default is off.
+Expand Tracking log in Settings and turn on Record tracking log before playing. Save log exports a JSON file using the Android file picker. Export after play because leaving the app pauses the clock and closes the camera. Clear log removes the local entries. Switch recording off to stop collecting new events. The default is off.
 
 The log holds up to 1,600 recent events, including timestamps, board positions, moves, clock snapshots, raw tracking states, tentative moves and the strongest square changes. Square values are relative differences from the camera reference, not probabilities. No camera images or audio are recorded. The app does not upload logs.
 
@@ -96,7 +98,7 @@ The detector looks for both checker intersections and long dark grid lines, fits
 
 Both Stockfish 19 editions are packaged offline as single-threaded WebAssembly workers from stockfish@19.0.2. Settings lets you switch between Lite and Standard. Lite is the default and uses a smaller evaluation network. Standard includes the full network and requires more memory and startup time. Only one engine runs at a time. Changing editions clears cached evaluations and restarts any active deep review. Saved grades retain their original edition until reviewed again. Settings offers live depths 6, 8, 10 and 12 and review depths 14, 16 and 18. The defaults are 10 and 14. Higher depths can take longer and use more battery.
 
-A finished game starts a deeper review automatically. Open Analysis to see progress or stop it. To review a saved game, open History, select the game and tap Review at depth. Pause live play and stop camera tracking before starting a manual review. Results replace the earlier grades as each move completes. A later review skips moves already analyzed with this engine at the requested depth or deeper. Tap a move for its engine and search depth. The depth is the requested search target. Forced mates can resolve sooner.
+A finished game starts a deeper review automatically. Open Analysis to see progress or stop it. To review a saved game, open History, select the game and tap Review at depth. Opening Analysis holds both clocks and pauses automatic move entry. Results replace the earlier grades as each move completes. A later review skips moves already analyzed with this engine at the requested depth or deeper. Tap a move for its engine and search depth. The depth is the requested search target. Forced mates can resolve sooner.
 
 The 12 indicators use local rules. For live play, Stockfish first compares two lines three plies below the selected depth, then searches one line at the requested depth. The preliminary gap is used only if the two searches agree on the best move. This can change recommendations and grades. Review compares both lines at full depth. Sacrifices, tactical motifs and missed advantages are estimated. Book covers a small built-in opening repertoire. Tap a category in Analysis for its definition and moves. Grades can differ from other services. Tactics include geometric forks, checks, captures and special moves. Open Insights & tactics for each side’s patterns and tap a move for details. The explanations use the engine's preferred move and reply.
 

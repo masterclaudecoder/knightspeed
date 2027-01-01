@@ -208,6 +208,7 @@ async function checkFaintPair() {
     await draw();
     await p.click("#settings");
     assert(!(await p.isChecked("#recordLog")));
+    await p.click("#diagnostics summary");
     await p.check("#recordLog");
     await p.click("#close");
     await p.click("#camera");
@@ -336,6 +337,7 @@ async function checkFaintPair() {
       22,
     );
     await p.click("#settings");
+    await p.click("#diagnostics summary");
     await p.uncheck("#recordLog");
     await p.evaluate(
       () =>

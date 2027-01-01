@@ -13,6 +13,11 @@ const { chromium } = require("playwright"),
     p.setDefaultTimeout(5000);
     await p.addInitScript(() => {
       window.heard = [];
+      window.pulses = [];
+      window.KnightCloud = {
+        paired: () => false,
+        haptic: (k) => pulses.push(k),
+      };
       const start = AudioBufferSourceNode.prototype.start;
       AudioBufferSourceNode.prototype.start = function (...args) {
         heard.push(Math.round(this.buffer.duration * 1000));
@@ -24,10 +29,21 @@ const { chromium } = require("playwright"),
     await p.tap("nav button:nth-child(2)");
     await p.tap("[data-s=e2]");
     await p.tap("[data-s=e4]");
-    await p.waitForTimeout(500);
+    await p.waitForFunction(() => heard.length === 2);
     await p.tap("#settings");
     await p.tap("#sounds summary");
-    assert.deepEqual(await heard(), []);
+    assert.deepEqual(await heard(), [66, 70]);
+    assert.deepEqual(await p.evaluate(() => pulses), ["move"]);
+    assert(await p.isChecked("#haptics"));
+    assert.deepEqual(
+      await p
+        .locator("#sounds input[type=range]")
+        .evaluateAll((inputs) => inputs.map((i) => Number(i.value))),
+      [55, 35, 75, 60],
+    );
+    await p.evaluate(() => {
+      heard.length = 0;
+    });
     const set = async (k, v) =>
       p.locator("#sound-" + k).evaluate((el, value) => {
         el.value = value;
@@ -63,10 +79,11 @@ const { chromium } = require("playwright"),
     await p.tap("[data-s=e7]");
     await p.tap("[data-s=e5]");
     await p.waitForFunction(() => heard.length === 4);
-    assert.deepEqual((await heard()).slice(2), [48, 52]);
+    assert.deepEqual((await heard()).slice(2), [66, 70]);
     await p.tap("#settings");
     await p.tap("#sounds summary");
     await set("tile", 0);
+    await p.uncheck("#haptics");
     await p.tap("#change");
     assert.equal((await heard()).length, 4);
     await p.reload();
@@ -74,12 +91,13 @@ const { chromium } = require("playwright"),
     await p.tap("#sounds summary");
     assert.deepEqual(
       await p
-        .locator("#sounds input")
+        .locator("#sounds input[type=range]")
         .evaluateAll((inputs) => inputs.map((i) => Number(i.value))),
-      [0, 55, 40],
+      [0, 35, 55, 40],
     );
+    assert(!(await p.isChecked("#haptics")));
     console.log(
-      "Quiet scroll, distinct CTA clicks, optional clock and grade cues, volume persistence passed",
+      "Quiet scroll, distinct CTA clicks, default haptics, registration and grade cues, volume persistence passed",
     );
   } finally {
     await browser.close();

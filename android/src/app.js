@@ -1,9 +1,9 @@
 import { capture, cloudPanel } from "./cloud";
-import { enter, switchPage } from "./motion";
+import { enter, switchPage as transition } from "./motion";
 import { gameList } from "./history";
 import { gradeOrder, trail } from "./trails";
 import { overview, graph, inspectMove, notation, moveIcon } from "./analysis";
-import { moveSound, invalidate, soundPanel } from "./sound";
+import { checkingSound, moveSound, invalidate, soundPanel } from "./sound";
 import { logSettings, trace, recording } from "./log";
 import { undoInstructions } from "./undo";
 import { correction, pairFor } from "./correction";
@@ -155,7 +155,44 @@ function toast(t) {
   id("toast").textContent = t;
   toastTimer = setTimeout(() => (id("toast").textContent = ""), 2400);
 }
+// Keep intent separate from eligibility. Time inside an overlay never
+// leaks into the next player's clock, even when a transition is interrupted.
+let navigating = 0;
+function playSurface() {
+  return (
+    live &&
+    !tab &&
+    !view &&
+    !document.hidden &&
+    !navigating &&
+    !dlg.open &&
+    !vision.frozen() &&
+    id("scanMenu").hidden &&
+    id("toolMenu").hidden
+  );
+}
+function switchPage(direction, paint) {
+  tick();
+  invalidate();
+  const ticket = ++navigating;
+  transition(direction, () => {
+    if (ticket !== navigating) return;
+    navigating = 0;
+    stamp = performance.now();
+    paint();
+  });
+}
+dlg.addEventListener("close", () => {
+  if (!dlg.open) {
+    stamp = performance.now();
+    render();
+  }
+});
 function modal(title, html) {
+  if (!dlg.open) {
+    tick();
+    invalidate();
+  }
   const replacing = dlg.open,
     refresh =
       replacing &&
@@ -207,10 +244,7 @@ function tick() {
   if (!running) return;
   const now = performance.now(),
     c = game.turn();
-  if (
-    dlg.open &&
-    (id("manualMove") || id("confirmSync") || id("confirmUndo"))
-  ) {
+  if (!playSurface()) {
     stamp = now;
     return;
   }
@@ -219,7 +253,6 @@ function tick() {
   id("clock" + c).textContent = clock(times[c]);
   if (times[c] === 0) {
     running = false;
-    closeFeed();
     save();
     render();
     deepReview(rows, startFen);
@@ -400,14 +433,11 @@ function play(from, to, promotion) {
   warning = "";
   if (result()) {
     running = false;
-    closeFeed();
-    live = false;
-    show(0);
   } else if (!paused) start();
   save();
   render();
   acknowledge();
-  grade(m, r, moveSound(running));
+  grade(m, r, moveSound());
   if (result()) deepReview(rows, startFen);
 }
 function tap(s) {
@@ -450,10 +480,10 @@ function player(c) {
       : "") +
     '<div class="clock ' +
     c +
-    (running && game.turn() === c ? " live" : "") +
+    (running && playSurface() && game.turn() === c ? " live" : "") +
     (times[c] === 0 ? " flag" : "") +
     '">' +
-    icon(paused && game.turn() === c ? Pause : Clock3, 17) +
+    icon((paused || !playSurface()) && game.turn() === c ? Pause : Clock3, 17) +
     '<span id="clock' +
     c +
     '">' +
@@ -550,8 +580,12 @@ function render() {
       if (m.flags.includes("q")) glide("a" + rank, "d" + rank);
     }
   }
-  id("run").innerHTML = icon(running ? Pause : Play);
-  id("run").ariaLabel = running ? "Pause clock" : "Start clock";
+  id("run").innerHTML = icon(!live ? Camera : running ? Pause : Play);
+  id("run").ariaLabel = !live
+    ? "Return to camera"
+    : running
+      ? "Pause clock"
+      : "Start clock";
   id("run").disabled = !!result();
   id("undo").disabled = !rows.length;
   cameraControls();
@@ -611,6 +645,8 @@ function show(i) {
           if (j === selectedTab && !view && j > 0) return;
           switchPage(j > selectedTab ? 1 : -1, () => {
             view = null;
+            menu(false);
+            scanMenu(false);
             if (j < 2) live = j === 0;
             if (j !== 0 && !vision.tracking() && (vision.active() || opening))
               closeFeed();
@@ -644,7 +680,11 @@ id("flip").onclick = () => {
   flip = !flip;
   render();
 };
-id("run").onclick = () => (running ? pause() : start());
+id("run").onclick = () => {
+  if (!live) return $("nav button").click();
+  if (running) pause();
+  else start();
+};
 function undoMove(camera = false) {
   if (!camera) closeFeed();
   clearTimeout(acceptedTimer);
@@ -740,7 +780,7 @@ id("moveList").onclick = () =>
     id("moves")?.scrollIntoView({ block: "start" });
   });
 id("line").onclick = () => {
-  if (warning && vision.tracking()) return id("sync").click();
+  if (!result() && warning && vision.tracking()) return id("sync").click();
   if (result() || !rows.length) return switchPage(1, () => show(1));
   inspectMove(rows, startFen, rows.length - 1, modal, icon, mark);
 };
@@ -772,23 +812,53 @@ function cameraControls() {
   const finder = id("finder");
   finder.classList.toggle("stream", on);
   finder.classList.toggle("frozen", frozen);
-  if (!on) {
-    id("idle").innerHTML =
+  const idle = id("idle");
+  const stage = cameraError
+    ? "error"
+    : opening
+      ? "opening"
+      : result()
+        ? "done"
+        : rows.length || startFen
+          ? "resume"
+          : "ready";
+  const state = [
+    stage,
+    rows.length,
+    rows.at(-1)?.san,
+    game.turn(),
+    result(),
+  ].join("-");
+  if (!on && idle.dataset.key !== state) {
+    idle.dataset.key = state;
+    idle.dataset.stage = stage;
+    idle.innerHTML =
       (cameraError ? icon(CameraOff, 48) : finderArt) +
       "<b>" +
       (cameraError
         ? "Camera unavailable"
         : opening
           ? "Opening camera…"
-          : result() || "Frame the full board") +
+          : result() ||
+            (stage === "resume"
+              ? names[game.turn()] + " to move"
+              : "Frame the full board")) +
       "</b>" +
       (cameraError
         ? "<small>Allow camera access in Settings</small>"
         : opening
-          ? ""
-          : '<button id="position">' +
-            icon(Pencil, 15) +
-            "Set position</button>");
+          ? "<small>Keep all four corners visible</small>"
+          : stage === "done"
+            ? '<button id="showFinal">Review game</button>'
+            : "<small>" +
+              (stage === "resume"
+                ? (rows.length ? "Last move " + rows.at(-1).san + ". " : "") +
+                  "Line up the board to resume"
+                : "Keep all four corners in view, then tap Track") +
+              '</small><button id="position">' +
+              icon(Pencil, 15) +
+              "Set position</button>");
+    if (id("showFinal")) id("showFinal").onclick = () => id("moveList").click();
     if (id("position")) id("position").onclick = () => editPosition();
   }
   const accepted =
@@ -802,11 +872,13 @@ function cameraControls() {
     "Check glare": "Tilt away from glare",
     "View blocked": "Clear the board view",
   };
-  const caption = accepted
-    ? rows.at(-1).san + " recorded"
-    : notice === "Check position" && vision.suggestedMove()
-      ? "Review move"
-      : guidance[notice] || notice;
+  const caption = result()
+    ? "Game over"
+    : accepted
+      ? rows.at(-1).san + " recorded"
+      : notice === "Check position" && vision.suggestedMove()
+        ? "Review move"
+        : guidance[notice] || notice;
   status.dataset.illegal = caption === "Illegal move";
   status.dataset.accepted = accepted;
   if (
@@ -864,7 +936,7 @@ function cameraControls() {
     ].includes(notice);
   if (!id("sync").firstElementChild)
     id("sync").innerHTML = icon(RefreshCw, 15) + "Compare";
-  const hide = !on || locked;
+  const hide = !on || locked || !!result();
   id("cameraTools").hidden = hide || frozen;
   id("scanHub").hidden = hide || frozen;
   if (hide || frozen) {
@@ -880,15 +952,24 @@ function cameraControls() {
   button.innerHTML = frozen
     ? "Cancel"
     : result()
-      ? icon(Plus) + "New game"
+      ? icon(CircleCheck) + "End game"
       : locked
         ? icon(CameraOff, 20) + "Stop"
         : on
           ? icon(ScanLine, 20) + "Track"
-          : icon(Camera, 20) + (cameraError ? "Retry" : "Open camera");
+          : icon(Camera, 20) +
+            (cameraError
+              ? "Retry"
+              : stage === "resume"
+                ? "Resume camera"
+                : "Open camera");
   if (result()) button.disabled = false;
 }
 function menu(open) {
+  if (open !== !id("toolMenu").hidden) {
+    tick();
+    stamp = performance.now();
+  }
   id("toolMenu").hidden = !open;
   id("cameraTools").setAttribute("aria-expanded", open);
   id("cameraTools").innerHTML =
@@ -908,6 +989,8 @@ function profileState() {
 function scanMenu(open) {
   const hub = id("scanHub");
   if (hub.firstChild?.nodeType === 1 && open === !id("scanMenu").hidden) return;
+  tick();
+  stamp = performance.now();
   hub.innerHTML =
     icon(open ? X : ScanLine, 18) + (open ? "Close" : "Scan board");
   hub.setAttribute("aria-expanded", open);
@@ -955,7 +1038,7 @@ function openFeed() {
     pendingDetail = null;
   vision.setup({
     status(text, canStart) {
-      if (autoScan && canStart && !dlg.open && !vision.tracking()) {
+      if (autoScan && canStart && playSurface() && !vision.tracking()) {
         autoScan = false;
         scanPieces();
       }
@@ -978,7 +1061,7 @@ function openFeed() {
                 : /No match|Check glare|View blocked/.test(text)
                   ? 550
                   : text.startsWith("Checking")
-                    ? 420
+                    ? 85
                     : 320;
         if (text !== notice && now - since < delay) return;
         // Don't cycle through competing square names while evidence fluctuates.
@@ -1028,6 +1111,7 @@ function openFeed() {
       return cachedPair;
     },
     replies: (move) => new Chess(move.after).moves({ verbose: true }),
+    checking: checkingSound,
     play: recordCameraMoves,
     moves: () => {
       const fen = game.fen();
@@ -1053,7 +1137,7 @@ function openFeed() {
       cameraError = true;
       pause();
     },
-    enabled: () => !paused && !dlg.open && !result(),
+    enabled: () => !paused && playSurface() && !result(),
   });
 }
 function recordCameraMoves(moves) {
@@ -1109,7 +1193,7 @@ id("manual").onclick = () => vision.manual();
 id("rotate").onclick = () => vision.rotateGrid();
 id("camera").onclick = () => {
   if (vision.frozen()) return vision.manual();
-  if (result()) return newGame();
+  if (result()) return endGame();
   if (vision.tracking()) {
     closeFeed();
     pause();
@@ -1123,16 +1207,41 @@ id("camera").onclick = () => {
     render();
   }
 };
-function archive() {
-  if (!rows.length) return;
+function endGame() {
+  modal(
+    "End game",
+    "<p>" +
+      (result() || "Finish this game?") +
+      '</p><button class="primary" id="finish">' +
+      icon(CircleCheck, 18) +
+      'Save and review</button><button class="wide" id="stay">Go back</button>',
+  );
+  id("stay").onclick = () => dlg.close();
+  id("finish").onclick = () => {
+    archive(true);
+    const finished = archives[0];
+    dlg.close();
+    load();
+    view = finished;
+    show(1);
+    if (deepJob?.list !== finished.rows)
+      deepReview(finished.rows, finished.startFen);
+  };
+}
+function archive(finished = false) {
+  if (!rows.length && !result() && !finished) return;
   archives.unshift({
     startFen,
     rows,
     times,
     minutes,
     inc,
-    date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
-    result: result() || "Unfinished",
+    date: new Date().toLocaleDateString("en-GB", {
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    }),
+    result: result() || (finished ? "Finished" : "Unfinished"),
   });
   let recent = 0;
   archives = archives.filter((a) => a.archived || ++recent <= 50);
@@ -1240,7 +1349,7 @@ id("settings").onclick = () => {
       if (key === "reviewDepth") {
         const job = deepJob;
         cancelReview();
-        if (!running && (view || result() || job?.list === rows))
+        if (!playSurface() && (view || result() || job?.list === rows))
           deepReview(view?.rows || rows, view ? view.startFen : startFen);
         if (tab === 1) review();
       }
@@ -1270,7 +1379,46 @@ id("settings").onclick = () => {
   }
   soundPanel(id("change"), icon(Volume2, 19));
   cloudPanel(icon, toast, view || { rows, startFen, times, minutes, inc });
-  logSettings(dlg, () => game.fen());
+  const group = (name, title, glyph) => {
+    const box = document.createElement("details");
+    box.id = name;
+    box.className = "fold preference";
+    box.innerHTML = "<summary>" + icon(glyph, 19) + title + "</summary>";
+    dlg.append(box);
+    return box;
+  };
+  const top = document.createElement("div");
+  top.className = "actionRow";
+  dlg.querySelector("h2").after(top);
+  id("new").innerHTML = icon(Plus, 18) + "New game";
+  id("change").innerHTML = icon(Timer, 18) + minutes + " + " + inc;
+  id("change").ariaLabel = "Time control";
+  top.append(id("new"), id("change"));
+  const engine = group(
+    "analysisOptions",
+    "Analysis & indicators",
+    ChartNoAxesColumn,
+  );
+  engine.append(
+    ...["indicatorStyle", "edition", "liveDepth", "reviewDepth"].map(
+      (key) => id(key).parentElement,
+    ),
+  );
+  logSettings(group("diagnostics", "Tracking log", List), () => game.fen());
+  id("sounds").classList.add("fold", "preference");
+  id("cloudPanel").classList.add("preference");
+  id("fullHint").after(id("cloudPanel"), id("sounds"));
+  const light = group("lighting", "Lighting", Flashlight);
+  light.append(id("lowLight").parentElement, button);
+  engine.before(light);
+  if (rows.length || result() || running) {
+    const end = document.createElement("button");
+    end.className = "wide";
+    end.id = "endGame";
+    end.innerHTML = icon(CircleCheck, 18) + "End game";
+    end.onclick = endGame;
+    top.after(end);
+  }
   id("change").onclick = () => id("time").click();
   id("new").onclick = newGame;
 };
@@ -1454,7 +1602,7 @@ function review() {
     const depth = depthFor("reviewDepth"),
       count = list.filter((r) => completeAt(r, depth)).length;
     const active = deepJob?.list === list;
-    if (active || (!running && !vision.tracking() && count < list.length)) {
+    if (active || (!playSurface() && count < list.length)) {
       const button = document.createElement("button");
       button.id = "deepReview";
       button.className = "reviewAction";
@@ -1618,7 +1766,11 @@ document.addEventListener("visibilitychange", () => {
   if (document.hidden) window.suspendGame();
 });
 window.back = () => {
-  if (dlg.open) dlg.close();
+  if (dlg.open && id("backScan")) id("backScan").click();
+  else if (dlg.open && id("scanBack")) id("scanBack").click();
+  else if (dlg.open) dlg.close();
+  else if (!id("scanMenu").hidden) scanMenu(false);
+  else if (!id("toolMenu").hidden) menu(false);
   else if (tab)
     switchPage(-1, () => {
       view = null;
@@ -1718,7 +1870,8 @@ async function scanPieces(saved = false) {
   id("status").textContent = "Scanning pieces";
   try {
     const scan = await vision.scanPosition(saved);
-    if (scan && !dlg.open) editPosition(scan);
+    if (scan && !dlg.open && live && !tab && !navigating && !vision.tracking())
+      editPosition(scan);
     else if (vision.active() && !vision.tracking()) toast("Hold steady");
   } finally {
     button.disabled = false;
@@ -1729,10 +1882,9 @@ async function scanPieces(saved = false) {
   }
 }
 function editPosition(scan = null) {
-  if (running) pause();
-  const unsure = new Set();
+  let unsure = new Set();
   scan?.forEach((p, i) => {
-    if (p.confidence < 0.75) unsure.add(i);
+    if (p.piece && p.confidence < 0.75) unsure.add(i);
   });
   let pieces = scan
     ? scan.map((p) => p.piece)
@@ -1756,35 +1908,76 @@ function editPosition(scan = null) {
   }
   const reportScan =
     scan && capture("scan", [...pieces], () => scan.shot, trackingMode, toast);
-  let focus =
-    unsure.values().next().value ?? Math.max(0, pieces.findIndex(Boolean));
+  let focus = unsure.values().next().value;
+  const steps = [];
+  function remember() {
+    steps.push({
+      focus,
+      reviewing,
+      pieces: [...pieces],
+      unsure: new Set(unsure),
+    });
+  }
   modal(
     scan ? (scan.saved ? "Last clear view" : "Review scan") : "Set position",
-    '<div hidden id="cropCheck"></div><div id="setupGrid"></div><div id="brushes"></div><div class="row"><button id="empty">Clear</button><select id="side" aria-label="Side to move"><option value="w">White to move</option><option value="b">Black to move</option></select></div><small id="invalid">Choose a piece, then a square.</small><button class="primary" id="apply">' +
+    '<div class="actionRow"><button id="scanBack">Back</button><button id="empty">Clear board</button></div><div hidden id="cropCheck"></div><div id="setupGrid"></div><div id="brushes"></div><div class="actionRow" id="scanActions"><select id="side" aria-label="Side to move"><option value="w">White to move</option><option value="b">Black to move</option></select></div><small id="invalid">Choose a piece, then a square.</small><button class="primary" id="apply">' +
       (rows.length ? "Save game and apply" : "Apply position") +
       "</button>",
   );
-  if (scan) id("invalid").textContent = "Tap amber squares to verify.";
+  id("scanBack").onclick = () => {
+    if (
+      id("correct") &&
+      !id("cropCheck").hidden &&
+      !id("correct").hidden &&
+      pieces[focus]
+    )
+      return draw();
+    if (!steps.length) {
+      dlg.close();
+      if (scan && vision.active()) scanMenu(true);
+      return;
+    }
+    ({ focus, reviewing, pieces, unsure } = steps.pop());
+    draw();
+  };
   if (scan) {
     const train = document.createElement("button");
     train.id = "learn";
     train.className = "wide";
     train.textContent = "Default layout";
-    id("setupGrid").after(train);
+    id("scanActions").append(train);
+    const again = document.createElement("button");
+    again.id = "scanAgain";
+    again.innerHTML = icon(RefreshCw, 16) + "Rescan";
+    id("scanBack").after(again);
+    again.onclick = () => {
+      dlg.close();
+      autoScan = true;
+      toast("Hold the full board in view");
+    };
     train.onclick = () => {
+      const original = [...dlg.childNodes];
       modal(
         "Default layout",
         diagram(standard) +
           '<p>All 32 pieces in starting position?</p><button id="confirmLearn" class="primary">Learn & rescan</button><button class="wide" id="backScan">Back</button>',
       );
       dlg.scrollTop = 0;
-      id("backScan").onclick = () => editPosition(scan);
+      id("backScan").onclick = () => dlg.replaceChildren(...original);
       id("confirmLearn").onclick = () =>
         checkSet([...profiles.slice(-5), learn(scan, standard)], extras);
     };
   }
   id("side").value = game.turn();
   function draw() {
+    id("invalid").style.color = "";
+    id("invalid").textContent = reviewing
+      ? unsure.size
+        ? unsure.size + " to check. Tap any square to edit."
+        : "Tap a square to correct it."
+      : "Choose a piece, then a square.";
+    id("empty").textContent = reviewing ? "Edit board" : "Clear board";
+    id("scanBack").textContent = steps.length || scan ? "Back" : "Cancel";
     id("cropCheck").hidden = true;
     id("brushes").hidden = reviewing;
     if (reviewing && focus != null) {
@@ -1794,6 +1987,7 @@ function editPosition(scan = null) {
         pieces[focus],
         "abcdefgh"[focus % 8] + (8 - (focus >> 3)) + "  ",
         (label) => {
+          remember();
           pieces[focus] = label;
           unsure.delete(focus);
           focus = unsure.values().next().value;
@@ -1828,6 +2022,7 @@ function editPosition(scan = null) {
       .forEach(
         (b, i) =>
           (b.onclick = () => {
+            remember();
             if (reviewing) {
               focus = i;
               draw();
@@ -1862,10 +2057,12 @@ function editPosition(scan = null) {
   }
   draw();
   id("empty").onclick = () => {
+    remember();
+    if (!reviewing) {
+      unsure.clear();
+      pieces.fill("");
+    }
     reviewing = false;
-    id("invalid").textContent = "Select a piece, then tap a square.";
-    unsure.clear();
-    pieces.fill("");
     draw();
   };
   id("apply").onclick = () => {

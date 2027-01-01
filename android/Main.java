@@ -67,6 +67,15 @@ public class Main extends Activity implements SensorEventListener {
  private final java.util.concurrent.ExecutorService network=java.util.concurrent.Executors.newSingleThreadExecutor();
  public final class Cloud {
   private final android.content.SharedPreferences prefs=getSharedPreferences("cloud",MODE_PRIVATE);
+  @JavascriptInterface public void haptic(String kind){
+   runOnUiThread(()->{
+    if(!page.hasWindowFocus() || !page.isShown()) return;
+    if("move".equals(kind) && android.os.Build.VERSION.SDK_INT>=30
+     && page.performHapticFeedback(HapticFeedbackConstants.CONFIRM)) return;
+    page.performHapticFeedback("move".equals(kind)?
+      HapticFeedbackConstants.VIRTUAL_KEY:HapticFeedbackConstants.KEYBOARD_TAP);
+   });
+  }
   @JavascriptInterface public boolean paired(){return prefs.contains("device");}
   @JavascriptInterface public void visit(){
    runOnUiThread(()->{
@@ -133,6 +142,7 @@ public class Main extends Activity implements SensorEventListener {
   }
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   page=new WebView(this);
+  page.setHapticFeedbackEnabled(true);
   page.addJavascriptInterface(new Cloud(),"KnightCloud");
   page.addJavascriptInterface(new LogWriter(),"KnightLogs");
   android.widget.FrameLayout container=new android.widget.FrameLayout(this);

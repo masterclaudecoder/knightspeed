@@ -893,7 +893,7 @@ function frame() {
     differences(recent, now);
   recent = now;
   if (motion && covered(motion) && motion.filter((n) => n > 28).length >= 4)
-    holdUntil = performance.now() + (baseline && !covered(diff) ? 115 : 210);
+    holdUntil = performance.now() + (baseline && !covered(diff) ? 75 : 210);
   if (performance.now() < holdUntil) {
     candidate = "";
     weakFrames = 0;
@@ -1239,14 +1239,26 @@ function frame() {
     }
   }
   const key = pathMoves.map((m) => m.lan).join(" ");
-  if (candidate !== key) voteStart = performance.now();
+  // Only expedite isolated, legal two-square changes. Keep the extra
+  // evidence for promotions, obstruction, weak contrast and recovery.
+  const clean =
+    needed === 2 &&
+    significant === 2 &&
+    !pair &&
+    !match.promotion &&
+    !moved &&
+    !relock &&
+    ends.every((i) => diff[i] >= 12);
+  if (!settling && candidate !== key && !review) ui.checking?.();
+  if (candidate !== key || settling) voteStart = performance.now();
   weakFrames = candidate === key ? weakFrames + 1 : 1;
-  candidate = key;
+  candidate = settling ? "" : key;
   if (
     settling ||
     weakFrames < needed ||
     stable < 1 ||
-    performance.now() - voteStart < (ui.mode() === "steady" ? 280 : 110)
+    performance.now() - voteStart <
+      (ui.mode() === "steady" ? 280 : clean ? 58 : 110)
   ) {
     report("Checking " + match.san);
     ctx.save();
@@ -1305,7 +1317,13 @@ export async function setup(callbacks) {
     stream.getVideoTracks()[0].onended = ui.lost;
     report("Finding board");
     frame();
-    job = setInterval(frame, 45);
+    // Do not count duplicate video frames as independent votes.
+    let last = video.currentTime;
+    job = setInterval(() => {
+      if (video.currentTime === last) return;
+      last = video.currentTime;
+      frame();
+    }, 33);
   } catch (e) {
     if (token === version) ui.lost();
   }

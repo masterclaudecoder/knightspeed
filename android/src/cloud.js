@@ -64,7 +64,7 @@ export function capture(kind, before, frame, mode, toast) {
       before,
       after,
       mode,
-      version: "3.1.1",
+      version: "3.2",
       consent: true,
       photoConsent: include,
       photo: include ? photo : undefined,
@@ -79,24 +79,32 @@ export function capture(kind, before, frame, mode, toast) {
   };
 }
 export function cloudPanel(icon, toast, game) {
-  if (!api) return;
   const btn = document.createElement("details");
   btn.id = "cloudPanel";
   btn.className = "fold";
   get("new").before(btn);
+  if (!api) {
+    btn.innerHTML =
+      "<summary>" +
+      icon(Cloud, 20) +
+      "Telemetry & account</summary><small>Pair your phone in the Android app to share corrections. Sharing is off.</small>";
+    return;
+  }
   function render() {
     const linked = api.paired();
     if (!linked) off();
     btn.innerHTML =
       "<summary>" +
       icon(Cloud, 20) +
-      'Account & privacy</summary><button class="wide" id="ksVisit">' +
+      'Telemetry & account<span id="sharingState">' +
+      (sharing() ? "On" : "Off") +
+      '</span></summary><button class="wide" id="ksVisit">' +
       icon(Smartphone, 19) +
       (linked ? "Manage account" : "Open site for pairing code") +
       "</button>" +
       (linked
         ? '<button id="ksSave" class="wide">Save replay online</button><small>Selected game only. Moves and time control.</small><label>Share corrections<input type="checkbox" id="ksReports"></label><small>Send board layouts before and after each camera correction, tracking mode and app version for review by the developer and their agent.</small><label>Include board photos<input type="checkbox" id="ksPhotos"></label><small>Board crop only. Hands may appear. Deleted on review, otherwise expires in 7 days. No video.</small><button class="wide" id="ksUnlink">Unpair phone</button>'
-        : '<div class="row"><input id="ksCode" aria-label="Pairing code" placeholder="Pairing code" maxlength="16" autocomplete="off"><button id="ksPair">Pair</button></div><small>Sharing stays off until you enable it.</small>') +
+        : '<div class="row"><input id="ksCode" aria-label="Pairing code" placeholder="Pairing code" maxlength="16" autocomplete="off"><button id="ksPair">Pair</button></div><small>Pair to share corrections or save replays. Sharing is off by default.</small>') +
       '<small id="ksInfo" role="status"></small>';
     get("ksVisit").onclick = () => api.visit();
     const info = get("ksInfo");
@@ -150,6 +158,7 @@ export function cloudPanel(icon, toast, game) {
         if (reports.checked) localStorage.setItem("shareReports", "yes");
         if (photos.checked) localStorage.setItem("sharePhotos", "yes");
       } else reports.checked = photos.checked = false;
+      get("sharingState").textContent = sharing() ? "On" : "Off";
       reports.disabled = false;
       photos.disabled = !reports.checked;
       info.textContent = err

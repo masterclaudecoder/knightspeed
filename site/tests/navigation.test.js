@@ -66,7 +66,7 @@ test("Public download and setup guide render before authentication", async () =>
     /Opera Game|Paul Morphy|Sample game/,
   );
   const { go, $ } = await page({ signedIn: false });
-  assert.equal($(".install").getAttribute("href"), "/download");
+  assert.equal($(".install").getAttribute("href"), "/get");
   assert.equal($(".alternate").getAttribute("href"), "/download/single");
   assert.equal($(".fileSize").textContent, "77.2 MiB");
   go("#setup");

@@ -125,6 +125,9 @@ export function validateSet({
       get("fresh").onclick = () => verify(live);
       return;
     }
+    // The chosen starting layout supplies labels for the empty ranks.
+    // Highlight differences, but never walk the player through 32 blanks.
+    const prompts = wrong.filter((i) => standard[i]);
     const inspect = (i) => {
       ask(
         scan.shot,
@@ -141,7 +144,7 @@ export function validateSet({
             get("rescan").onclick = rescan;
             return;
           }
-          const next = wrong[wrong.indexOf(i) + 1];
+          const next = prompts[prompts.indexOf(i) + 1];
           if (next == null) get("cropCheck").hidden = true;
           else inspect(next);
         },
@@ -155,7 +158,7 @@ export function validateSet({
     get("setupGrid")
       .querySelectorAll(".square")
       .forEach((el, i) => (el.onclick = () => inspect(i)));
-    inspect(wrong[0]);
+    if (prompts.length) inspect(prompts[0]);
     get("retryLearn").onclick = () => {
       screen(
         "Default layout",

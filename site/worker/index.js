@@ -88,7 +88,7 @@ async function mcp(r, e) {
   if (v.method === "initialize")
     return rpc({
       protocolVersion: v.params.protocolVersion,
-      serverInfo: { name: "Knightspeed", version: "3.1.1" },
+      serverInfo: { name: "Knightspeed", version: "3.2" },
       capabilities: { tools: {} },
     });
   if (v.method === "tools/list")
@@ -205,7 +205,7 @@ async function publish(r, e) {
       count === Math.ceil(size / partSize) &&
       count <= 64 &&
       count > 0 &&
-      version === "3.1.1",
+      version === "3.2",
   );
   const latest = fileKey(kind);
   const current = await b.head(latest);
@@ -246,12 +246,74 @@ function byteRange(value, size) {
     return null;
   return { offset, length: last - offset + 1 };
 }
+// Do not send a player to a private release or an APK from a different
+// build. This request is anonymous and carries no player or device data.
+let verifiedAsset;
+async function githubDownload(file) {
+  const { version, id } = file.customMetadata;
+  if (!/^\d+\.\d+(?:\.\d+)?$/.test(version) || !/^[a-f0-9]{64}$/.test(id))
+    return;
+  const repo = "masterclaudecoder/knightspeed";
+  const tag = "v" + version;
+  const name = "Knightspeed-" + version + ".apk";
+  const url =
+    "https://github.com/" + repo + "/releases/download/" + tag + "/" + name;
+  if (
+    verifiedAsset?.id === id &&
+    verifiedAsset.url === url &&
+    verifiedAsset.until > Date.now()
+  )
+    return url;
+  const controller = new AbortController();
+  const fail = setTimeout(() => controller.abort(), 1900);
+  try {
+    const response = await fetch(
+      "https://api.github.com/repos/" + repo + "/releases/tags/" + tag,
+      {
+        headers: {
+          "user-agent": "Knightspeed-downloads",
+          accept: "application/vnd.github+json",
+        },
+        redirect: "error",
+        signal: controller.signal,
+      },
+    );
+    if (!response.ok) return;
+    const release = await response.json();
+    if (release.draft || release.prerelease || release.tag_name !== tag) return;
+    if (
+      release.assets?.some(
+        (a) =>
+          a.name === name &&
+          a.state === "uploaded" &&
+          a.browser_download_url === url &&
+          a.size === file.size &&
+          a.digest === "sha256:" + id,
+      )
+    ) {
+      verifiedAsset = { url, id, until: Date.now() + 300000 };
+      return url;
+    }
+  } catch {
+    // Network failures, API limits and timeouts use the local copy.
+  } finally {
+    clearTimeout(fail);
+  }
+}
 async function release(r, e, path) {
   if (path === "/api/publish") return publish(r, e);
   check(r.method === "GET" || r.method === "HEAD", 405);
   const b = e.BUCKET,
     kind = path === "/source" ? "source" : "apk",
     key = fileKey(kind);
+  if (path === "/get") {
+    const current = await b.head(key);
+    const link = current && (await githubDownload(current));
+    return new Response(null, {
+      status: 302,
+      headers: { ...headers, location: link || "/download" },
+    });
+  }
   const head = r.method === "HEAD",
     info = path === "/api/release";
   // Some Android download managers launch several overlapping, open-ended
@@ -367,6 +429,7 @@ async function handle(r, e, ctx) {
   if (
     [
       "/api/publish",
+      "/get",
       "/download",
       "/download/single",
       "/source",

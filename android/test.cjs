@@ -28,6 +28,7 @@ const { chromium } = require("playwright"),
     );
     assert.match(engine, /Stockfish 19 Lite/);
     await p.click("#settings");
+    await p.click("#analysisOptions summary");
     assert.equal(await p.inputValue("#indicatorStyle"), "trails");
     assert(await p.isDisabled("#lamp"));
     await p.selectOption("#indicatorStyle", "classic");
@@ -38,6 +39,7 @@ const { chromium } = require("playwright"),
     await p.click("#close");
     await p.reload();
     await p.click("#settings");
+    await p.click("#analysisOptions summary");
     assert.equal(await p.inputValue("#indicatorStyle"), "classic");
     await p.selectOption("#indicatorStyle", "trails");
     assert.equal(await p.inputValue("#liveDepth"), "8");
@@ -61,7 +63,7 @@ const { chromium } = require("playwright"),
     );
     await p.waitForTimeout(1100);
     assert.equal(await p.textContent("#clockw"), "10:00");
-    assert.notEqual(await p.textContent("#clockb"), "10:00");
+    assert.equal(await p.textContent("#clockb"), "10:00");
     await move("e7", "e5");
     await p.click("#undo");
     assert.equal(await p.textContent("#line .notation"), "e4");
@@ -110,11 +112,13 @@ const { chromium } = require("playwright"),
       { timeout: 30000 },
     );
     await p.click("#settings");
+    await p.click("#analysisOptions summary");
     await p.selectOption("#reviewDepth", "18");
     await p.click("#close");
     await p.click("#deepReview");
     assert.match(await p.innerText("#deepReview"), /Review at depth 18/);
     await p.click("#settings");
+    await p.click("#analysisOptions summary");
     await p.click("#new");
     await p.click("dialog .primary");
     await p.click("nav button:nth-child(2)");
@@ -124,14 +128,19 @@ const { chromium } = require("playwright"),
       null,
       { timeout: 12000 },
     );
-    await p.click("#run");
+    assert.equal(
+      await p.getAttribute("#run", "aria-label"),
+      "Return to camera",
+    );
     await p.click("#settings");
+    await p.click("#analysisOptions summary");
     assert.equal(await p.inputValue("#edition"), "Lite");
     await p.selectOption("#edition", "Standard");
     await p.selectOption("#reviewDepth", "14");
     await p.click("#close");
     await p.reload();
     await p.click("#settings");
+    await p.click("#analysisOptions summary");
     assert.equal(await p.inputValue("#edition"), "Standard");
     await p.click("#close");
     await p.click("#moveList");
@@ -148,6 +157,7 @@ const { chromium } = require("playwright"),
     );
     await p.click("#close");
     await p.click("#settings");
+    await p.click("#analysisOptions summary");
     await p.selectOption("#edition", "Lite");
     await p.click("#close");
     await p.click("#deepReview");

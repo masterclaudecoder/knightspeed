@@ -123,6 +123,8 @@ const { chromium } = require("playwright"),
     await p.waitForSelector("#setupGrid button");
     assert.equal(await p.locator("#setupGrid button").count(), 64);
     await p.click("#empty");
+    assert(await p.locator("#setupGrid img").count() > 0);
+    await p.click("#empty");
     await p.click("#setupGrid [aria-label=a8]");
     assert.equal(await p.locator("#setupGrid img").count(), 1);
     await p.click("#close");

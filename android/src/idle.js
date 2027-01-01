@@ -8,5 +8,5 @@ export const finderArt = `<svg class="finderArt" viewBox="0 0 300 216" fill="non
 <path d="M66 58V38Q66 24 80 24H100M200 24H220Q234 24 234 38V58M66 158V178Q66 192 80 192H100M200 192H220Q234 192 234 178V158"/>
 </g>
 <g transform="translate(80 45) scale(2.94)">${paths}</g>
-<path d="M67 64H233V120H67Z" fill="url(#light)"/><path d="M28 120H272" stroke="url(#stripe)" stroke-width="2.5"/>
-</svg>`;
+<g class="beam"><path d="M67 64H233V120H67Z" fill="url(#light)"/><path d="M28 120H272" stroke="url(#stripe)" stroke-width="2.5"/>
+</g></svg>`;

@@ -38,7 +38,7 @@ export function ask(shot, i, label, title, accept, icons) {
       (label[0] === "w" ? "white " : "black ") +
       names[label[1]] +
       "?"
-    : "Is this square empty?";
+    : "Choose a piece";
   const root = get("cropCheck");
   root.hidden = false;
   root.innerHTML =
@@ -76,9 +76,11 @@ export function ask(shot, i, label, title, accept, icons) {
   ctx.stroke();
   get("yesCrop").onclick = () => accept(label);
   get("noCrop").onclick = () => {
+    root.querySelector(".answers").hidden = true;
     get("correct").hidden = false;
     root.querySelector("b").textContent = title + "Choose the piece";
   };
+  if (!label) get("noCrop").onclick();
   get("correct")
     .querySelectorAll("button")
     .forEach((el, j) => (el.onclick = () => accept(tools[j] || "")));

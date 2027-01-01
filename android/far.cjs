@@ -88,10 +88,21 @@ const { chromium } = require("playwright"),
     await status("Finding board");
     await p.click("#scanHub");
     await p.click("#savedScan");
-    await p.waitForSelector("#yesCrop");
-    await p.click("#noCrop");
+    await p.waitForSelector("#setupGrid");
+    const detected = await p.locator("#setupGrid").innerHTML();
+    assert.equal(
+      await p.locator("#setupGrid .unsure:not(:has(img))").count(),
+      0,
+    );
+    await p.click("#setupGrid [aria-label=a8]");
+    if (await p.isVisible("#noCrop")) await p.click("#noCrop");
     await p.click("#tools [aria-label=wP]");
-    await p.click("#close");
+    await p.click("#scanBack");
+    await p.evaluate(() => window.back());
+    assert.equal(await p.locator("#setupGrid").innerHTML(), detected);
+    await p.click("#scanBack");
+    await p.waitForSelector("#scanMenu");
+    await p.click("#scanHub");
     await p.evaluate(() => (window.zoom = false));
     await status("Board found");
     await p.click("#scanHub");
@@ -105,9 +116,9 @@ const { chromium } = require("playwright"),
       );
     });
     await p.click("#capture");
-    await p.click("#noCrop");
+    if (await p.isVisible("#noCrop")) await p.click("#noCrop");
     await p.click("#tools [aria-label=wN]");
-    await p.waitForSelector("#yesCrop");
+    await p.waitForSelector("#setupGrid");
     await p.click("#close");
     await status("Board found");
     await p.click("#camera");

@@ -229,3 +229,52 @@ test("Release downloads include the length and handle valid, stale and invalid r
     env.BUCKET = store;
   }
 });
+test("Installer routes only to a matching public release and otherwise falls back", async (t) => {
+  const original = env.BUCKET;
+  const id = "a".repeat(64);
+  env.BUCKET = {
+    head: async () => ({ size: 42, customMetadata: { version: "3.2", id } }),
+  };
+  const url =
+    "https://github.com/masterclaudecoder/knightspeed/releases/download/v3.2/Knightspeed-3.2.apk";
+  const asset = {
+    state: "uploaded",
+    size: 42,
+    name: "Knightspeed-3.2.apk",
+    browser_download_url: url,
+    digest: "sha256:" + id,
+  };
+  let reply;
+  t.mock.method(globalThis, "fetch", async (address, init) => {
+    assert.equal(
+      address,
+      "https://api.github.com/repos/masterclaudecoder/knightspeed/releases/tags/v3.2",
+    );
+    assert.deepEqual(Object.keys(init.headers).sort(), [
+      "accept",
+      "user-agent",
+    ]);
+    if (!reply) throw Error("offline");
+    return reply;
+  });
+  try {
+    for (const failure of [
+      null,
+      new Response("", { status: 404 }),
+      Response.json({
+        tag_name: "v3.2",
+        assets: [{ ...asset, digest: "sha256:wrong" }],
+      }),
+      Response.json({ tag_name: "v3.2", draft: true, assets: [asset] }),
+    ]) {
+      reply = failure;
+      assert.equal((await call("get")).headers.get("location"), "/download");
+    }
+    reply = Response.json({ tag_name: "v3.2", assets: [asset] });
+    const r = await call("get");
+    assert.equal(r.status, 302);
+    assert.equal(r.headers.get("location"), url);
+  } finally {
+    env.BUCKET = original;
+  }
+});
