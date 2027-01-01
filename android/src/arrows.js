@@ -1,6 +1,6 @@
 // SVG uses square units. Stop short of the target so the piece stays legible.
 const center = (s) => [s.charCodeAt(0) - 96.5, 8.5 - Number(s[1])];
-function arrow(from, to, paint, role, thin = false) {
+export function arrow(from, to, paint, role, thin = false) {
   const [x, y] = center(from),
     [u, v] = center(to);
   const jump = Math.abs((x - u) * (y - v)) === 2;

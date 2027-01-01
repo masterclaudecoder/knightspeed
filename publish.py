@@ -12,7 +12,7 @@ def send(params,**kw):
         except requests.RequestException as err: print(type(err).__name__)
         time.sleep(2**trial)
     raise RuntimeError('Upload failed')
-for kind,filename,url in [('source','Knightspeed-3.6-source.zip','/source'),('apk','Knightspeed-3.6.apk','/download')]:
+for kind,filename,url in [('source','Knightspeed-3.6.1-source.zip','/source'),('apk','Knightspeed-3.6.1.apk','/download')]:
     data=pathlib.Path(filename).read_bytes()
     sha=hashlib.sha256(data).hexdigest()
     step=4194304
@@ -23,7 +23,7 @@ for kind,filename,url in [('source','Knightspeed-3.6-source.zip','/source'),('ap
     count=(len(data)+step-1)//step
     with concurrent.futures.ThreadPoolExecutor(4) as pool:
         list(pool.map(upload,range(count)))
-    send(meta,json={'count':count,'size':len(data),'version':'3.6'})
+    send(meta,json={'count':count,'size':len(data),'version':'3.6.1'})
     print('Published',kind,sha)
     r=requests.get(base+url,timeout=100)
     r.raise_for_status()

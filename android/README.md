@@ -1,4 +1,4 @@
-# Knightspeed 3.6
+# Knightspeed 3.6.1
 
 Android 8 or later with an up-to-date Android System WebView. The APK is signed with a local development key. No account or network is required. Games stay on the device unless you explicitly save a replay. Clearing app storage removes local copies.
 
@@ -25,6 +25,17 @@ Learn → Openings contains six openings and three traps with 24 lines. Play a s
 ### My games
 
 Learn → My games builds drills locally from current and saved positions. Use Select games to identify your side in an older game. An analyzed move can qualify if the engine preferred another move and recorded a miss, mistake, blunder or loss of at least 75 centipawns. This excludes the computer’s moves. Reanalyze a game if scores are missing. Compare your move, the reply when available and the stronger move. Related lesson takes you to the matching course concept. Unassisted successes space the next practice dates farther apart. These examples depend on the depth and accuracy of the saved analysis.
+
+In a personal puzzle, the board highlights the previous move. Use Hint for the source square, then Next hint for the destination. After solving, switch between Played, Reply (when available) and Best above the board. Red lines show the checking pieces in a mate. A linked lesson returns to the same comparison and keeps your course bookmark.
+
+### Chess history
+
+Short historical notes appear with selected lessons. In personal practice, the Fool’s mate note checks the two-move position, including both f-pawn advances. The smothered mate note requires a knight delivering mate with every adjacent square occupied by the defending side. These examples illustrate a shared pattern. They do not identify a player’s game as a historical score.
+
+- [Francis Beale’s 1656 example of Fool’s mate](https://en.wikipedia.org/wiki/Fool%27s_mate)
+- [Lucena’s 1497 smothered mate pattern](https://www.chess.com/blog/batgirl/the-smothered-mate-or-philidors-legacy)
+- [Ruy López and the 1561 opening analysis](https://www.newinchess.com/media/wysiwyg/product_pdf/7774.pdf#page=13)
+- [Réti’s diagonal king maneuver in a 1921 study](https://www.arves.org/arves/index.php/en/endgamestudies/instructive-studies)
 
 ### Instructor voice
 

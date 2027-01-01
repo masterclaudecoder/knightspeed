@@ -71,7 +71,7 @@ export function capture(kind, before, frame, mode, toast) {
       before,
       after,
       mode,
-      version: "3.6",
+      version: "3.6.1",
       consent: true,
       photoConsent: include,
       photo: include ? photo : undefined,

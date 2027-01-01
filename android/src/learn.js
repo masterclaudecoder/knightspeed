@@ -1,3 +1,4 @@
+import { historyNotes } from "./practiceCoach";
 import { concept, vignette } from "./lessonArt";
 import {
   ArrowLeft,
@@ -72,6 +73,7 @@ export function learn(host, icon, context = {}) {
   const done = (t) => records[t.id]?.passed;
   const count = (group) => group.filter(done).length;
   let leaveSection,
+    returnToGame,
     timer,
     active = true,
     page = "home",
@@ -115,8 +117,33 @@ export function learn(host, icon, context = {}) {
     const lesson = (id) => {
       const task = lessons.find((item) => item.id === id);
       if (!task || !active) return false;
-      exit();
-      play(task, progress.resume === id);
+      // A linked exercise is a detour. Keep the queue, selected comparison,
+      // and the independent course bookmark intact.
+      const saved = {
+        nodes: [...host.childNodes],
+        cls: host.className,
+        back: host.back,
+        refresh: host.refreshNotation,
+        dispose: leaveSection,
+      };
+      leaveSection = null;
+      returnToGame = () => {
+        cancel();
+        stopVoice();
+        session = null;
+        returnToGame = null;
+        page = "home";
+        leaveSection = saved.dispose;
+        host.className = saved.cls;
+        host.replaceChildren(...saved.nodes);
+        host.back = saved.back;
+        host.refreshNotation = saved.refresh;
+        saved.refresh?.();
+        enter(host, -1, 10);
+      };
+      returnToGame.dispose = saved.dispose;
+      install();
+      play(task);
       return true;
     };
     leaveSection =
@@ -285,6 +312,10 @@ export function learn(host, icon, context = {}) {
       session.paint();
       return true;
     }
+    if (returnToGame) {
+      returnToGame();
+      return true;
+    }
     if (page === "lesson" && unit != null) chapter(unit, -1);
     else home(-1);
     return true;
@@ -307,7 +338,7 @@ export function learn(host, icon, context = {}) {
       }
     }
     function remember() {
-      if (drill) return;
+      if (drill || returnToGame) return;
       Object.assign(progress, { resume: task.id, index, helped });
       save();
     }
@@ -355,12 +386,13 @@ export function learn(host, icon, context = {}) {
     at(".ideaToggle").onclick = () => {
       const reading = at(".playPath").classList.toggle("readTip");
       at(".ideaToggle").setAttribute("aria-pressed", String(reading));
-      if (reading) speak(concept(s.recall ? prior : task).tip);
+      if (reading) speak(at(".coachIdea div").innerText);
       else speak(at(".reaction").textContent);
     };
     at(".restart").onclick = () => play(task);
     const grid = at(".lessonGrid");
     function next() {
+      if (returnToGame) return returnToGame();
       if (drill) {
         if (++drill.index < drill.list.length)
           return play(drill.list[drill.index]);
@@ -402,7 +434,7 @@ export function learn(host, icon, context = {}) {
         unassisted: !helped,
         seen: Date.now(),
       };
-      if (!drill && progress.resume === task.id)
+      if (!drill && !returnToGame && progress.resume === task.id)
         Object.assign(progress, { resume: null, index: 0, helped: false });
       save();
     }
@@ -647,10 +679,20 @@ export function learn(host, icon, context = {}) {
       explanation.hidden = true;
       const inset = at(".coachIdea");
       const subject = s.recall ? prior : task;
-      if (inset.dataset.id !== subject.id) {
-        inset.dataset.id = subject.id;
+      const historical = subject.id === "spanish" ? index === 0 : finished;
+      const note =
+        historical && !drill && !s.recall && historyNotes[subject.id];
+      const key = subject.id + (note ? "-history" : "");
+      if (inset.dataset.id !== key) {
+        inset.dataset.id = key;
         const { art, title, tip } = concept(subject);
-        inset.innerHTML = art + "<div><b>" + title + "</b>" + tip + "</div>";
+        inset.innerHTML =
+          art +
+          "<div><b>" +
+          (note ? note[0] : title) +
+          "</b>" +
+          (note ? note[1] : tip) +
+          "</div>";
       }
       inset.hidden = !!(reasons.length && index && !s.recall);
       if (s.recall) {
@@ -747,7 +789,11 @@ export function learn(host, icon, context = {}) {
               ? hint === 2
                 ? "Move from " + target.from + " to " + target.to
                 : "Start on " + target.from
-              : [...notes, feedback.textContent].join(" "));
+              : [
+                  ...notes,
+                  feedback.textContent,
+                  ...(note && finished ? note : []),
+                ].join(" "));
         speak(voice);
       } else stopVoice();
       const variations =
@@ -761,13 +807,15 @@ export function learn(host, icon, context = {}) {
         tools.innerHTML =
           variations +
           '<button data-next class="primary">' +
-          (more
-            ? drill || variations
-              ? "Continue"
-              : following.title
-            : drill
-              ? "Finish practice"
-              : "Back to course") +
+          (returnToGame
+            ? "Back to puzzle"
+            : more
+              ? drill || variations
+                ? "Continue"
+                : following.title
+              : drill
+                ? "Finish practice"
+                : "Back to course") +
           icon(ArrowRight, 18) +
           "</button>";
         at("[data-next]").onclick = next;
@@ -814,6 +862,7 @@ export function learn(host, icon, context = {}) {
   } else home();
   return () => {
     active = false;
+    returnToGame?.dispose?.();
     leaveSection?.();
     stopVoice();
     cancel();

@@ -1,3 +1,4 @@
+import { solutionDetails, moveOverlay } from "./practiceCoach";
 import { logo } from "./brand.mjs";
 import { Chess } from "chess.js";
 import {
@@ -10,11 +11,15 @@ import {
   Play,
   Target,
   BookOpen,
+  CalendarDays,
+  Eye,
+  ScrollText,
+  Undo2,
   SquareCheck,
   Swords,
 } from "lucide";
 import { moveText } from "./notation";
-import { idea } from "./analysis";
+
 import { tactic, evaluate } from "./engine";
 
 import { enter } from "./motion";
@@ -168,6 +173,7 @@ export async function collect(games, valid = () => true) {
         id,
         fen,
         played,
+        previous: i ? g.rows[i - 1] : null,
         best,
         reply,
         topic,
@@ -223,13 +229,8 @@ export function personal(host, icon, exit, ctx) {
     enter(host, 1, 8);
   }
   const due = (p) => !stats[p.id] || stats[p.id].next <= Date.now();
-  const tag = (p) =>
-    readable(p.date) +
-    "<span>" +
-    side(p.best.color) +
-    ", move " +
-    p.number +
-    "</span>";
+  const annotated = (text) =>
+    readable(text).replace(/\b[a-h][1-8]\b/g, "<u>$&</u>");
   function sources() {
     mount(
       "sources",
@@ -451,24 +452,116 @@ export function personal(host, icon, exit, ctx) {
       shown = null,
       promo = null,
       solution = p.best;
+    const priorSquare = p.previous?.lan?.slice(2, 4);
+    const priorPiece = priorSquare && board.get(priorSquare);
+    const date =
+      queue.length === 1
+        ? icon(CalendarDays, 15) + readable(p.date)
+        : turn + 1 + " of " + queue.length;
     mount(
       "drill",
-      nav(
-        p.topic,
-        '<span class="repCount">' +
-          (turn + 1) +
-          " of " +
-          queue.length +
-          "</span>",
-      ) +
-        '<section class="repSpace"><div class="lessonSpace"><div class="lessonGrid" role="group" aria-label="Practice position"></div></div><div class="repInfo"><div class="repOrigin">' +
-        tag(p) +
-        '</div><div class="repCue" aria-live="polite"></div><div class="repTools"></div></div></section>',
+      nav(p.topic, '<span class="repCount">' + date + "</span>") +
+        '<section class="repSpace"><div class="repOrigin"></div><div class="lessonSpace"><div class="lessonGrid" role="group" aria-label="Practice position"></div></div><div class="repInfo"><div class="repCue" role="status" aria-live="polite"></div><div class="repTools"></div></div></section>',
     );
     const run = token,
       grid = find(".lessonGrid"),
+      origin = find(".repOrigin"),
       tools = find(".repTools"),
       cue = find(".repCue");
+    let lastMessage = "";
+    const details = new Map();
+    function explain(move) {
+      if (!details.has(move)) details.set(move, solutionDetails(move));
+      return details.get(move);
+    }
+    function coach(title, body, aside, tone = "") {
+      const id = [title, body, aside, tone].join("|");
+      if (id === lastMessage) return;
+      lastMessage = id;
+      cue.className = "repCue " + tone;
+      cue.innerHTML =
+        '<div class="repTalk"><span class="repPortrait" aria-hidden="true">' +
+        logo +
+        "</span><div><b>" +
+        title +
+        "</b><span>" +
+        annotated(body) +
+        "</span></div></div>" +
+        (aside || "");
+      enter(cue.querySelector(".repTalk"), 1, 6);
+    }
+    function ribbon(mark, content, style = "") {
+      return (
+        '<div class="repDetail ' +
+        style +
+        '">' +
+        mark +
+        "<span>" +
+        content +
+        "</span></div>"
+      );
+    }
+    function originRow() {
+      origin.removeAttribute("aria-label");
+      if (!finished) {
+        origin.innerHTML =
+          "<strong>" +
+          picture({ type: "p", color: c }) +
+          side(c) +
+          " to move</strong><span>Move " +
+          p.number +
+          "</span>";
+        origin.setAttribute("aria-label", side(c) + ", move " + p.number);
+        return;
+      }
+      const views = [
+        ["played", "Played", p.played],
+        ["reply", "Reply", p.reply],
+        [
+          "best",
+          solution === p.best || solution.lan === p.best.lan ? "Best" : "Found",
+          solution,
+        ],
+      ].filter((x) => x[2]);
+      origin.innerHTML =
+        '<div class="compareChoices" role="group" aria-label="Compare moves">' +
+        views
+          .map(
+            ([key, title, m]) =>
+              '<button aria-label="' +
+              title +
+              " " +
+              moveText(m) +
+              '" data-compare="' +
+              key +
+              '" aria-pressed="' +
+              (shown === m) +
+              '">' +
+              title +
+              " <strong>" +
+              picture({ type: m.piece, color: m.color }) +
+              m.to +
+              "</strong></button>",
+          )
+          .join("") +
+        "</div>";
+      all("[data-compare]").forEach(
+        (el, i) =>
+          (el.onclick = () => {
+            if (shown === views[i][2]) return;
+            shown = views[i][2];
+            paint();
+            find('[data-compare="' + views[i][0] + '"]').focus({
+              preventScroll: true,
+            });
+            sayLesson(
+              spokenMove(shown) +
+                ". " +
+                cue.querySelector(".repTalk div span").textContent,
+            );
+          }),
+      );
+    }
     const record = (success) => {
       const prev = stats[p.id] || {},
         streak = success ? (prev.streak || 0) + 1 : 0;
@@ -499,6 +592,7 @@ export function personal(host, icon, exit, ctx) {
       text +
       "</button>";
     function paint() {
+      const guide = shown && explain(shown);
       const preview = shown ? new Chess(shown.after) : board;
       const ok = picked
         ? board.moves({ square: picked, verbose: true }).map((m) => m.to)
@@ -519,6 +613,14 @@ export function personal(host, icon, exit, ctx) {
             ok.includes(sq) ? "legal" : "",
             focus ? "focusCell" : "",
             shown && [shown.from, shown.to].includes(sq) ? "justPlayed" : "",
+            guide?.king === sq ? "checked" : "",
+            !shown &&
+            !hint &&
+            !picked &&
+            priorPiece &&
+            [p.previous.lan.slice(0, 2), priorSquare].includes(sq)
+              ? "priorSquare"
+              : "",
           ].join(" ");
           return (
             '<button class="' +
@@ -535,7 +637,10 @@ export function personal(host, icon, exit, ctx) {
             "</button>"
           );
         });
-      grid.innerHTML = (c === "w" ? cells : cells.reverse()).join("");
+      grid.innerHTML =
+        (c === "w" ? cells : cells.reverse()).join("") + moveOverlay(guide, c);
+      grid.inert = finished;
+      originRow();
       if (promo) {
         grid.insertAdjacentHTML(
           "beforeend",
@@ -566,91 +671,144 @@ export function personal(host, icon, exit, ctx) {
         );
       }
       if (finished) {
-        const reason = idea(shown);
-        cue.innerHTML =
-          '<span class="repGrade">' +
-          icon(shown === solution ? Check : History, 18) +
-          (shown === solution
-            ? solution.lan === p.best.lan
+        const win = shown === solution;
+        const mate = shown.san.endsWith("#");
+        let text = guide.text;
+        if (!win && shown === p.played) {
+          if (solution.san.endsWith("#"))
+            text =
+              "This gave the other side another turn. You could finish the game with " +
+              moveText(solution) +
+              ".";
+          else if (p.reply)
+            text =
+              "This allows " +
+              moveText(p.reply) +
+              ". See the reply on the board.";
+        }
+        const title = win
+          ? mate
+            ? "Checkmate"
+            : solution.lan === p.best.lan
               ? "Best move"
               : "Also works"
-            : shown === p.played
-              ? "You played"
-              : "Reply") +
-          " <u>" +
-          moveText(shown) +
-          "</u></span>" +
-          (reason || "From " + shown.from + " to " + shown.to + ".");
-        tools.innerHTML =
-          '<div class="compareChoices" role="group" aria-label="Compare moves">' +
-          [
-            ["played", "Played", p.played],
-            ["reply", "Reply", p.reply],
-            ["best", "Better", solution],
-          ]
-            .filter((x) => x[2])
-            .map(
-              ([k, t, m]) =>
-                '<button data-compare="' +
-                k +
-                '" aria-pressed="' +
-                (shown === m) +
-                '">' +
-                t +
-                "</button>",
+          : shown === p.played
+            ? "Your move"
+            : "Engine reply";
+        const detail = guide.note
+          ? ribbon(
+              icon(ScrollText, 20),
+              "<b>" + guide.note[0] + "</b> " + guide.note[1],
+              "historical",
             )
-            .join("") +
-          "</div><div>" +
+          : ribbon(
+              win ? icon(Check, 19) : icon(History, 19),
+              win
+                ? help
+                  ? "Practice again to make it stick."
+                  : "Solved without a hint."
+                : shown === p.played
+                  ? "From your game"
+                  : "After " + moveText(p.played),
+              "outcome",
+            );
+        coach(
+          title +
+            " <em>" +
+            readable(
+              mate
+                ? moveText(shown, true).replace(/, mate$/, "")
+                : moveText(shown, true),
+            ) +
+            "</em>",
+          text,
+          detail,
+          win ? "solved" : "replay",
+        );
+        tools.innerHTML =
           button("course", BookOpen, "Related lesson") +
           button(
             "next",
-            ArrowRight,
+            turn + 1 === queue.length ? Check : ArrowRight,
             turn + 1 === queue.length ? "Done" : "Next",
             "primary",
-          ) +
-          "</div>";
-        all("[data-compare]").forEach(
-          (b) =>
-            (b.onclick = () => {
-              shown = { played: p.played, reply: p.reply, best: solution }[
-                b.dataset.compare
-              ];
-              paint();
-              sayLesson(spokenMove(shown) + ". " + idea(shown));
-            }),
-        );
+          );
         find('[data-practice="course"]').onclick = () => ctx.lesson(p.link);
         find('[data-practice="next"]').onclick = () => {
           if (++turn < queue.length) drill();
           else home();
         };
       } else {
-        cue.textContent =
+        const title = error
+          ? "Try again"
+          : pending
+            ? "Checking…"
+            : promo
+              ? "Promote your pawn"
+              : hint
+                ? "Hint " + hint
+                : p.best.san.endsWith("#")
+                  ? "Mate in one"
+                  : "Your challenge";
+        const body =
           error ||
           (pending
-            ? "Checking your move"
-            : hint === 2
-              ? moveText(p.best)
-              : hint
-                ? "Start with the " +
-                  names[p.best.piece] +
-                  " on " +
-                  p.best.from +
-                  "."
-                : p.prompt);
+            ? "Comparing moves with Stockfish."
+            : promo
+              ? "Choose the piece you want."
+              : hint === 2
+                ? spokenMove(p.best)
+                : hint
+                  ? "Start with the " +
+                    names[p.best.piece] +
+                    " on " +
+                    p.best.from +
+                    "."
+                  : p.best.san.endsWith("#")
+                    ? "Which check leaves " +
+                      side(c === "w" ? "b" : "w") +
+                      " without a legal reply?"
+                    : p.prompt);
+        const detail = priorPiece
+          ? ribbon(
+              picture(priorPiece),
+              "<b>" +
+                side(priorPiece.color) +
+                " just played</b> " +
+                readable(moveText(p.previous)),
+              "previous",
+            )
+          : ribbon(icon(Target, 18), "Play a move on the board.", "previous");
+        coach(title, body, detail, error ? "retry" : hint ? "assisted" : "");
         tools.innerHTML =
-          "<div>" +
-          button("hint", Lightbulb, hint ? "More help" : "Hint") +
-          button("show", BookOpen, "Show answer") +
-          "</div>";
-        find('[data-practice="hint"]').onclick = () => {
-          if (pending) return;
-          help = true;
-          error = "";
-          hint = Math.min(2, hint + 1);
-          paint();
-          sayLesson(hint === 2 ? spokenMove(p.best) : cue.textContent);
-        };
+          button("show", Eye, "Show answer") +
+          (hint === 2
+            ? button("reset", Undo2, "Hide hint", "primary")
+            : button(
+                "hint",
+                Lightbulb,
+                hint ? "Next hint" : "Hint",
+                "primary",
+              ));
+        tools
+          .querySelectorAll("button")
+          .forEach((el) => (el.disabled = !!(pending || promo)));
+        const reset = find('[data-practice="reset"]');
+        if (reset)
+          reset.onclick = () => {
+            hint = 0;
+            error = "";
+            paint();
+          };
+        else
+          find('[data-practice="hint"]').onclick = () => {
+            if (pending) return;
+            help = true;
+            error = "";
+            hint = Math.min(2, hint + 1);
+            paint();
+            sayLesson(bodyForVoice());
+          };
         find('[data-practice="show"]').onclick = () => {
           if (!pending) {
             help = true;
@@ -659,6 +817,9 @@ export function personal(host, icon, exit, ctx) {
         };
       }
     }
+    function bodyForVoice() {
+      return cue.querySelector(".repTalk div span").textContent;
+    }
     function finish(m) {
       solution = shown = m;
       finished = true;
@@ -666,7 +827,9 @@ export function personal(host, icon, exit, ctx) {
       picked = "";
       record(!help);
       paint();
-      sayLesson(spokenMove(m) + ". " + idea(m));
+      sayLesson(
+        [spokenMove(m), bodyForVoice(), ...(explain(m).note || [])].join(". "),
+      );
     }
     async function attempt(from, to, promotion) {
       if (finished || pending || promo || run !== token) return;

@@ -105,6 +105,11 @@ const assert = require("node:assert/strict"),
     await shot("mine");
     await click("[data-start]");
     await shot("before");
+    const box = () => page.locator(".repSpace .lessonGrid").boundingBox();
+    const beforeBox = await box();
+    assert.equal(await page.locator(".repDetail.historical").count(), 0);
+    assert.match(await page.innerText(".repOrigin"), /Black to move/);
+    assert.match(await page.innerText(".previous"), /g4/);
     assert.equal(
       await page
         .locator(".lessonGrid [data-cell]")
@@ -117,16 +122,37 @@ const assert = require("node:assert/strict"),
     assert.match(await page.innerText(".repCue"), /game move/);
     await click("[data-practice=hint]");
     assert.equal(await page.locator(".repSpace .focusCell").count(), 1);
+    await click("[data-practice=hint]");
+    assert.equal(await page.locator(".repSpace .focusCell").count(), 2);
+    await click("[data-practice=reset]");
+    assert.equal(await page.locator(".repSpace .focusCell").count(), 0);
     await tap("d8");
     await tap("h4");
     await shot("after");
+    assert.deepEqual(await box(), beforeBox);
+    assert.match(await page.innerText(".repDetail.historical"), /1656/);
+    assert.match(await page.innerText(".repTalk"), /g3 and f2/);
+    assert.equal(
+      await page.locator(".practiceLine [data-arrow=check]").count(),
+      1,
+    );
+    assert.equal(await page.locator("[data-cell=e1].checked").count(), 1);
     assert.match(await page.innerText(".repCue"), /Checkmate/);
     await click("[data-compare=played]");
     assert(await page.isVisible("[data-cell=c6] img"));
+    assert.deepEqual(await box(), beforeBox);
+    assert.equal(await page.locator(".repDetail.historical").count(), 0);
+    assert.equal(
+      await page.locator(".practiceLine [data-bend=true]").count(),
+      1,
+    );
     await click("[data-compare=best]");
     assert(await page.isVisible("[data-cell=h4] img"));
     for (const [width, height] of [
       [320, 615],
+      [344, 700],
+      [590, 760],
+      [430, 932],
       [720, 728],
       [720, 412],
       [393, 852],
@@ -160,12 +186,20 @@ const assert = require("node:assert/strict"),
     await click("[data-practice=show]");
     await click("[data-practice=course]");
     await page.waitForSelector(".courseTools");
+    await click(".courseBack");
+    assert(await page.isVisible(".repSpace [data-cell=g7] img"));
+    assert.equal(await page.locator(".historical").count(), 0);
+    await click("[data-practice=course]");
+    await tap("g1");
+    await tap("g7");
+    await click("[data-next]");
+    assert(await page.isVisible(".repSpace [data-cell=g7] img"));
     assert.equal(await page.evaluate(() => localStorage.current), before);
     await click("nav button:nth-child(4)");
     await click('[data-index="1"]');
     await click("#practiceGame");
     await page.waitForSelector(".repSpace");
-    assert.match(await page.innerText(".repOrigin"), /Black, move 2/);
+    assert.match(await page.innerText(".repOrigin"), /Black to move/);
     await tap("d8");
     await tap("h4");
     assert.match(await page.innerText(".repCue"), /Checkmate/);

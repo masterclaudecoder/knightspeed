@@ -763,6 +763,26 @@ async function reports(admin, key) {
 function changes() {
   const versions = [
     [
+      "3.6.1",
+      [
+        "A move recap before each personal puzzle",
+        "Checking lines and explanations for mates",
+        "Historical notes on Beale, Lucena, López and Réti"
+      ],
+      [
+        "Related lessons now return to the same puzzle and keep your course bookmark",
+        "The board stays in place when you compare moves"
+      ],
+      [
+        "Compare your move and the solution directly above the board",
+        "Hints now reveal one square at a time and can be hidden"
+      ],
+      [
+        "The single-puzzle counter",
+        "The two-row grid of competing result buttons"
+      ]
+    ],
+    [
       "3.6",
       [
         "Illustrated learning paths for all 36 lessons",

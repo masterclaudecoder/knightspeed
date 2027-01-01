@@ -167,6 +167,8 @@ const solutions = lessons.map((t) => {
           (id) => document.querySelector("[data-lesson=" + id + "]").click(),
           task.id,
         );
+        if (task.id === "spanish")
+          assert.match(await page.innerText(".coachIdea"), /1561/);
         const start = await page
           .locator(".lessonGrid [data-cell]")
           .first()
@@ -201,6 +203,10 @@ const solutions = lessons.map((t) => {
           }, move);
         }
         await page.waitForSelector("[data-next]");
+        if (task.id === "smother")
+          assert.match(await page.innerText(".coachIdea"), /Lucena/);
+        if (task.id === "catch")
+          assert.match(await page.innerText(".coachIdea"), /Réti/);
         if (chapter === 2)
           assert.equal(await page.locator(".moveReasons div").count(), 1);
         assert.equal((await save()).records[task.id].perfect, true, task.id);
