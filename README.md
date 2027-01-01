@@ -1,6 +1,6 @@
 # Knightspeed 3.1.1
 
-The Android app is in android/ (ae18972), and the Sites Worker is in site/ (cbbc156). Each folder has its own setup instructions. Application signing keys, passwords, production data and site secrets are excluded.
+The Android app is in android/ (ae18972), and the Sites Worker is in site/ (60c09e1). Each folder has its own setup instructions. Application signing keys, passwords, production data and site secrets are excluded.
 
 The live site is https://knightspeed.carefulwasp1.chatgpt.site. Only the current Android release and its corresponding source are publicly downloadable. This combined repository is private.
 

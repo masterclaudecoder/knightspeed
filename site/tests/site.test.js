@@ -180,6 +180,31 @@ test("Release downloads include the length and handle valid, stale and invalid r
     assert.equal(r.headers.get("accept-ranges"), "bytes");
     assert.equal(await r.text(), "abcdefg");
     assert.equal(reads, 1);
+    // The alternate route always responds with the entire signed file even
+    // when the client sends a Range header.
+    for (const headers of [
+      {},
+      { range: "bytes=2-" },
+      { range: "bytes=1-3", "if-range": '"hash"' },
+    ]) {
+      const file = await call("download/single", headers);
+      assert.equal(file.status, 200);
+      assert.equal(file.headers.get("accept-ranges"), "none");
+      assert.equal(file.headers.get("content-length"), "7");
+      assert.equal(file.headers.get("etag"), '"hash"');
+      assert.equal(file.headers.get("content-range"), null);
+      assert.equal(await file.text(), "abcdefg");
+    }
+    const head = await worker.fetch(
+      new Request(origin + "/download/single", { method: "HEAD" }),
+      env,
+      { waitUntil() {} },
+    );
+    assert.equal(head.status, 200);
+    assert.equal(head.headers.get("accept-ranges"), "none");
+    assert.equal(head.headers.get("content-length"), "7");
+    assert.equal(await head.text(), "");
+    assert.equal(reads, 4);
     for (const [range, text, contentRange] of [
       ["bytes=1-3", "bcd", "bytes 1-3/7"],
       ["bytes=4-", "efg", "bytes 4-6/7"],

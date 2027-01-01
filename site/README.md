@@ -13,3 +13,7 @@ Public content includes the latest download and source, a public setup guide and
 ## Interface
 
 Before a UI change, check [DESIGN.md](DESIGN.md). Run npm run build before npm test so that tests cover the published Worker and client bundle.
+
+## APK delivery
+
+The default download supports resuming and byte ranges. The single-connection link at `/download/single` returns the complete APK even if a download manager tries to split it. An interrupted single-connection transfer must restart. Both routes serve the identical current file from object storage with its exact byte length and SHA-256 ETag.

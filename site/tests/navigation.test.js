@@ -67,6 +67,7 @@ test("Public download and setup guide render before authentication", async () =>
   );
   const { go, $ } = await page({ signedIn: false });
   assert.equal($(".install").getAttribute("href"), "/download");
+  assert.equal($(".alternate").getAttribute("href"), "/download/single");
   assert.equal($(".fileSize").textContent, "77.2 MiB");
   go("#setup");
   for (const [corner, targets] of Object.entries({

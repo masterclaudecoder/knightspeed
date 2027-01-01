@@ -254,7 +254,11 @@ async function release(r, e, path) {
     key = fileKey(kind);
   const head = r.method === "HEAD",
     info = path === "/api/release";
-  const requestRange = !head && !info && r.headers.get("range");
+  // Some Android download managers launch several overlapping, open-ended
+  // ranges. The optional single-stream URL serves one full file like the
+  // private Cloud download. Keep resuming available on the regular URL.
+  const single = path === "/download/single";
+  const requestRange = !single && !head && !info && r.headers.get("range");
   const metadataOnly = head || info || requestRange;
   let file = metadataOnly ? await b.head(key) : await b.get(key);
   // Keep the prior build available until the first single-file upload completes.
@@ -288,7 +292,7 @@ async function release(r, e, path) {
     "content-length": String(size),
     etag: tag,
   };
-  if (file.etag) h["accept-ranges"] = "bytes";
+  if (file.etag) h["accept-ranges"] = single ? "none" : "bytes";
   if (!requestRange && r.headers.get("if-none-match") === tag)
     return new Response(null, {
       status: 304,
@@ -360,7 +364,15 @@ async function handle(r, e, ctx) {
           : "image/png",
       { "cache-control": "public,max-age=86400" },
     );
-  if (["/api/publish", "/download", "/source", "/api/release"].includes(p))
+  if (
+    [
+      "/api/publish",
+      "/download",
+      "/download/single",
+      "/source",
+      "/api/release",
+    ].includes(p)
+  )
     return release(r, e, p);
   if (p === "/mcp") return mcp(r, e);
   if (p === "/api/expire") {
