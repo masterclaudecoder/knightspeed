@@ -1,0 +1,151 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { readFileSync } from "node:fs";
+import worker from "../dist/server/index.js";
+const sql = new DatabaseSync(":memory:");
+sql.exec(
+  readFileSync("drizzle/0000_knightspeed.sql", "utf8").replaceAll(
+    "--> statement-breakpoint",
+    "",
+  ),
+);
+const files = new Map();
+const env = {
+  REVIEWER: "owner@example.test",
+  RELEASE_KEY: "test",
+  AUTH_PEPPER: "test",
+  BUCKET: {
+    put: (k, v) => files.set(k, v),
+    delete: (keys) => [keys].flat().forEach((k) => files.delete(k)),
+    get: (k) =>
+      files.has(k)
+        ? {
+            body: files.get(k),
+            json: async () => JSON.parse(files.get(k)),
+            arrayBuffer: () => files.get(k),
+          }
+        : null,
+    head: (k) => ({ size: files.get(k).byteLength }),
+  },
+  DB: {
+    prepare(s) {
+      const stmt = sql.prepare(s);
+      let args = [];
+      return {
+        bind(...params) {
+          args = params;
+          return this;
+        },
+        first() {
+          return stmt.get(...args);
+        },
+        run() {
+          return { meta: stmt.run(...args) };
+        },
+        all() {
+          return { results: stmt.all(...args) };
+        },
+      };
+    },
+    batch: async (l) => l.map((t) => t.run()),
+  },
+};
+const origin = "https://test.site";
+const call = (p, h = {}, v) =>
+  worker.fetch(
+    new Request(origin + "/" + p, {
+      method: v ? "POST" : "GET",
+      headers: { origin, "content-type": "application/json", ...h },
+      body: v ? JSON.stringify(v) : undefined,
+    }),
+    env,
+    { waitUntil() {} },
+  );
+const user = { "oai-authenticated-user-id": "player" };
+const admin = {
+  "oai-authenticated-user-id": "author",
+  "oai-authenticated-user-email": env.REVIEWER,
+};
+test("independent login, signed-in accounts, one-use device, consent, expiry, revocation", async () => {
+  const cred = { name: "Alex", password: "An example test password!" };
+  const res = await call("api/register", {}, cred);
+  assert.equal(res.status, 200);
+  const a = { cookie: res.headers.get("set-cookie").split(";")[0] };
+  assert.equal((await (await call("api/me", a)).json()).local, true);
+  assert.equal(
+    (await call("api/login", {}, { ...cred, password: "a wrong password" }))
+      .status,
+    401,
+  );
+  assert.equal((await call("api/register", {}, cred)).status, 409);
+  assert.equal((await call("api/login", {}, cred)).status, 200);
+  assert.equal((await call("api/code", {}, {})).status, 401);
+  assert.equal(
+    (await call("api/code", { ...a, origin: "https://other.invalid" }, {}))
+      .status,
+    403,
+  );
+  const code = await (await call("api/code", a, {})).json();
+  const phone = {
+    "X-Knight-Device": (await (await call("api/pair", {}, code)).json()).key,
+  };
+  assert.equal((await call("api/pair", {}, code)).status, 401);
+  const correction = {
+    before: Array(64).fill(""),
+    after: ["wK", ...Array(63).fill("")],
+    version: "3.1",
+    kind: "scan",
+    mode: "auto",
+    consent: true,
+  };
+  const report = (v) => call("api/device/report", phone, v);
+  assert.equal((await report(correction)).status, 403);
+  await call("api/device/privacy", phone, { reports: true, photos: false });
+  assert.equal((await report(correction)).status, 200);
+  const pic = {
+    ...correction,
+    photo: btoa("\xff\xd8\xff" + "a".repeat(500) + "\xff\xd9"),
+    photoConsent: true,
+  };
+  assert.equal((await report(pic)).status, 403);
+  await call("api/device/privacy", phone, { reports: true, photos: true });
+  const { id } = await (await report(pic)).json();
+  const img = "api/image?id=" + id;
+  assert.equal((await call(img, a)).status, 200);
+  assert.equal((await call(img, user)).status, 404);
+  assert.equal((await call("api/inbox", user)).status, 403);
+  assert.equal((await call("api/review", user, { id })).status, 403);
+  assert.equal((await call("api/review", admin, { id })).status, 200);
+  assert.equal(files.size, 0);
+  const again = await (await report(pic)).json();
+  assert.ok(again.id);
+  sql.exec("UPDATE corrections SET expires=1 WHERE image IS NOT NULL");
+  assert.equal((await call("api/image?id=" + again.id, admin)).status, 404);
+  assert.equal((await call("api/expire", {}, {})).status, 200);
+  assert.equal(files.size, 0);
+  const game = { fen: "", moves: ["e2e4", "c7c5"], clock: "10 + 0" };
+  assert.equal(
+    (await call("api/device/game", phone, { ...game, moves: ["e2e5"] })).status,
+    400,
+  );
+  for (let i = 0; i < 2; i++)
+    assert.equal((await call("api/device/game", phone, game)).status, 200);
+  assert.equal((await (await call("api/me", user)).json()).games.length, 0);
+  assert.equal((await (await call("api/me", a)).json()).games.length, 1);
+  assert.equal((await call("api/unlink", a, {})).status, 200);
+  assert.equal((await report(correction)).status, 401);
+  assert.equal(
+    (await call("api/delete-account", a, { confirm: true })).status,
+    200,
+  );
+  for (const t of [
+    "logins",
+    "sessions",
+    "profiles",
+    "games",
+    "corrections",
+    "devices",
+  ])
+    assert.equal(sql.prepare("SELECT count(*) AS n FROM " + t).get().n, 0);
+});

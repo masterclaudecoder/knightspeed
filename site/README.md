@@ -1,0 +1,11 @@
+# Knightspeed site
+
+Run npm ci, npm run build and npm test with Node 24. This Sites Worker uses D1 DB for records, R2 BUCKET for temporary photos and release files. The deployed manifest enables the owner review tools. The public website uses independent player accounts or optional Sites authentication. ChatGPT owner sign-in is required for the review inbox. Switch accounts by signing out first. The verified reviewer email is checked on the server.
+
+Configure three runtime secrets through Sites. REVIEWER is the Site owner's verified email. AUTH_PEPPER is used in local password verification and must remain stable. RELEASE_KEY is a separate publishing credential. Never put these in the Android app or client JS. For future releases rotate RELEASE_KEY through Sites as needed. Upload the current APK and corresponding source in 4 MiB parts with the matching release id, verify both downloads and retain only the current release.
+
+## Automated cleanup
+
+The scheduled task should POST an empty body to https://knightspeed.carefulwasp1.chatgpt.site/api/expire until the response contains removed below 500. GET https://knightspeed.carefulwasp1.chatgpt.site/api/expiry-status and confirm clean is true. These operations have no access to report content and use server time. No sign-in or shared secret is needed for either operation. The same cutoff applies to every image read. Each cleanup request also removes expired local sessions, rate limits and unused pairing codes. Review via finish_correction deletes its photo immediately and marks the report reviewed. Leave photographs out of persistent logs.
+
+Public content includes the latest download and source, one example game and changelog. Replays are stored as move lists. Private games and submitted corrections are independently removable. A seven-day expiry applies to camera crops only. App and website source contain no player records, credentials or Android signing keys.

@@ -1,0 +1,148 @@
+const assert = require("node:assert/strict");
+const { Chess } = require("chess.js");
+const { buildSync } = require("esbuild");
+const lib = {};
+for (const name of ["rating", "evidence", "diagnosis", "lighting"]) {
+  const js = buildSync({
+    entryPoints: ["src/" + name + ".js"],
+    format: "cjs",
+    write: false,
+  });
+  const mod = {};
+  new Function("module", js.outputFiles[0].text)(mod);
+  Object.assign(lib, mod.exports);
+}
+const rows = Array.from({ length: 21 }, (_, i) => ({
+  color: i % 2 ? "b" : "w",
+  a: { eval: -100 * Math.floor(i / 2) },
+}));
+assert.equal(lib.estimate(rows.slice(0, 20), "w"), null);
+assert.equal(lib.estimate(rows, "w"), 700);
+assert.equal(lib.estimate(rows, "b"), 1900);
+rows[8].a = null;
+assert.equal(lib.estimate(rows, "w"), null);
+const game = new Chess();
+const moves = game.moves({ verbose: true });
+const board = game.board().flat();
+const cells = (values) => Object.assign(Array(64).fill(0), values);
+const knight = cells({ 45: 63, 37: 24, 62: 14 });
+assert.equal(lib.rankedMove(knight, knight, moves, board, false)?.san, "Nf3");
+const competing = cells({ 45: 63, 37: 24, 62: 14, 53: 13 });
+assert.equal(
+  lib.rankedMove(competing, competing, moves, board, false),
+  undefined,
+);
+assert.equal(
+  lib.rankedMove(competing, competing, moves, board, true)?.san,
+  "Nf3",
+);
+assert.equal(
+  lib.diagnose(cells({ 52: 60, 28: 59 }), board, "w", moves).illegal,
+  true,
+);
+assert.equal(
+  lib.diagnose(cells({ 52: 60, 36: 59 }), board, "w", moves).illegal,
+  undefined,
+);
+assert.equal(lib.covered(cells({ 2: 50, 3: 50, 4: 50, 5: 50, 6: 50 })), true);
+const pixels = new Uint8ClampedArray(64 * 64 * 4).fill(30);
+assert.equal(lib.normalize(pixels, 64, 64, false), 3.6);
+assert.equal(pixels[3], 30);
+assert.equal(pixels[4], 108);
+pixels.fill(200);
+assert.equal(lib.normalize(pixels, 64, 64, false), 1);
+assert.equal(lib.canLight({}), false);
+console.log(
+  "Rating sample size, shadows, legal moves, low light and occlusion passed",
+);
+const end = new Chess();
+for (const san of "e4 c5 Nf3 e6 e5 Nc6 c3 f6 d4 fxe5 dxe5 a6 Bd3 h5 Nbd2 b5 c4 b4 Nb3 Nd4 Nxc5 Nxf3+ Qxf3 Bxc5".split(
+  " ",
+))
+  end.move(san);
+const first = end.move("Bg6+");
+const replies = end.moves({ verbose: true });
+const both = cells({ 4: 87, 43: 62, 22: 49, 35: 18, 12: 15 });
+assert.equal(lib.forcedPair(first, replies, both, both)?.[1].san, "Ke7");
+assert.equal(lib.forcedPair(first, replies, both, cells({ 4: 87 })), undefined);
+end.move("Ke7");
+const options = end.moves({ verbose: true });
+const shadow = options.find((m) => m.san === "Qf4");
+const samples = () => Array.from({ length: 64 }, () => new Float32Array(35));
+const before = samples(),
+  after = samples();
+after[37][34] = 17;
+const adjusted = lib.alongRay(
+  shadow,
+  options,
+  cells({ 45: 72, 37: 20, 13: 5 }),
+  cells({ 45: 49, 37: 23, 13: 42 }),
+  before,
+  after,
+);
+assert.equal(adjusted.san, "Qf7#");
+console.log("Forced reply and same-file shadow passed");
+
+const open = new Chess();
+for (const san of ["e4", "e5", "Nf3", "Nc6", "Bc4", "Bc5"]) open.move(san);
+const choices = open.moves({ verbose: true });
+const castle = cells({ 60: 10, 62: 10, 63: 65, 61: 65 });
+const pattern = cells({ 60: 20, 62: 14, 63: 57, 61: 56 });
+assert.equal(lib.castleEvidence(choices, castle, pattern)?.san, "O-O");
+for (const i of [60, 62, 63, 61]) {
+  const ordinary = castle.slice();
+  ordinary[i] = 2;
+  assert.equal(lib.castleEvidence(choices, ordinary, pattern), undefined);
+}
+assert.equal(lib.castleEvidence(choices, castle, castle), undefined);
+console.log("Low-contrast castling requires four changed squares");
+const patches = () => Array.from({ length: 64 }, () => new Float32Array(70));
+const prior = patches(),
+  current = patches();
+prior[60][68] = 20;
+current[62][68] = 20;
+assert.equal(
+  lib.castleEvidence(choices, castle, castle, prior, current)?.san,
+  "O-O",
+);
+current[62][68] = 0;
+assert.equal(
+  lib.castleEvidence(choices, castle, castle, prior, current),
+  undefined,
+);
+prior[4][34] = 20;
+prior[12][34] = 150;
+current[12][34] = 23;
+const arrival = cells({ 12: 124 });
+assert.equal(
+  lib.forcedArrival(replies, arrival, arrival, prior, current),
+  undefined,
+);
+assert.equal(
+  lib.forcedArrival(replies, arrival, cells({ 4: 17, 12: 53 }), prior, current)
+    ?.san,
+  "Ke7",
+);
+const relocated = cells({ 52: 89, 36: 95, 61: 20 });
+assert(!lib.samePosition(board, moves, prior, current, relocated));
+console.log("Reframing, castling and forced move safeguards passed");
+{
+  const x = patches(),
+    y = patches();
+  const candidates = [{ from: "e7", to: "b4", flags: "n" }];
+  const depth = [0, 0, 0, 0, 0, 0, 0.01, 0.03];
+  const d = cells({ 12: 14, 33: 18, 41: 139 });
+  x[12][34] = y[33][34] = 29;
+  x[12][35] = y[33][35] = 45;
+  x[33][34] = y[12][34] = 36;
+  x[33][35] = y[12][35] = 16;
+  const projected = (map, choices = candidates) =>
+    lib.projectedTransfer(choices, map, d, d, x, y);
+  assert.equal(projected(depth), candidates[0]);
+  assert.equal(projected(depth.map((v) => -v)), undefined);
+  assert.equal(projected(depth.map(() => 0)), undefined);
+  assert.equal(projected(depth, candidates.concat(candidates)), undefined);
+  y[33][35] = 2;
+  assert.equal(projected(depth), undefined);
+  console.log("Projection requires a unique transfer in the camera direction");
+}

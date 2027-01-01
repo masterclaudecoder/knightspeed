@@ -1,0 +1,13 @@
+# Knightspeed 3.1
+
+The Android app is in android/ (7c59a2e), and the Sites Worker is in site/ (17de78e). Each folder has its own setup instructions. Application signing keys, passwords, production data and site secrets are excluded.
+
+The live site is https://knightspeed.carefulwasp1.chatgpt.site. Only the current Android release and its corresponding source are publicly downloadable. This combined repository is private.
+
+## Publishing
+
+Use the original Android signing key to produce an update. Check the package and signer with aapt and apksigner. Prepare Knightspeed-3.1.apk and Knightspeed-3.1-source.zip in the same folder. From that folder run python /path/to/publish.py with requests installed. The script prompts for RELEASE_KEY and checks both files against fresh public downloads. For a new release update the version in the app, site validation and changelog, and the publishing script before deploying. Rotate the upload secret in Sites if needed. Keep AUTH_PEPPER stable.
+
+## Player data
+
+Players can create an independent username and password or sign in with ChatGPT. They are separate accounts. Pairing is optional and does not authorize reports. Players must separately enable corrections and photo sharing. Access the developer inbox at /#inbox with the verified site owner's ChatGPT identity. Mark each reviewed report complete to remove its crop. The server blocks image reads after seven days. Daily cleanup is scheduled for 03:00 UTC.

@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#201f1d" />
+    <title>Knightspeed</title>
+    <link rel="stylesheet" href="/style.css" />
+    <script defer src="/ui.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="top">
+        <a class="brand" href="#replays"><!--logo-->Knightspeed</a>
+        <nav id="nav"></nav>
+        <div class="actions">
+          <a class="btn primary" href="/download" id="download" download
+            >Download APK</a
+          ><button id="account">Sign in</button>
+        </div>
+      </div>
+    </header>
+    <main id="main"></main>
+    <footer>
+      <span>Knightspeed 3.1</span><a href="#privacy">Privacy</a
+      ><a href="/source" download>Source</a><a href="/licenses">Licenses</a>
+    </footer>
+    <dialog id="modal"></dialog>
+    <div id="toast" role="status" hidden></div>
+  </body>
+</html>

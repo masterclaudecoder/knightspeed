@@ -1,0 +1,71 @@
+const { chromium } = require("playwright"),
+  assert = require("node:assert/strict");
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: "/usr/bin/chromium",
+    args: ["--no-sandbox"],
+  });
+  try {
+    const p = await browser.newPage({ viewport: { width: 393, height: 852 } });
+    p.setDefaultTimeout(5000);
+    p.on("pageerror", console.error);
+    await p.addInitScript(() => {
+      window.sent = [];
+      let paired = false;
+      window.KnightCloud = {
+        paired: () => paired,
+        visit() {},
+        post(id, a, d) {
+          sent.push([a, JSON.parse(d)]);
+          if (a === "pair") paired = true;
+          if (a === "unlink") paired = false;
+          setTimeout(() => window.ksReply(id, ""), 20);
+        },
+      };
+    });
+    await p.goto("http://127.0.0.1:3123");
+    const click = (s) => p.click(s);
+    const settings = async () => {
+      await click("#settings");
+      await click("#cloudPanel summary");
+    };
+    await settings();
+    await p.fill("#ksCode", "abcd 1234 5678");
+    await click("#ksPair");
+    await p.waitForSelector("#ksReports");
+    assert(!(await p.isChecked("#ksReports")));
+    assert(await p.isDisabled("#ksPhotos"));
+    assert(await p.isDisabled("#ksSave"));
+    await click("#ksReports");
+    await click("#ksPhotos");
+    await p.waitForFunction(() => localStorage.sharePhotos === "yes");
+    await click("#ksReports");
+    await p.waitForFunction(
+      () => !localStorage.shareReports && !localStorage.sharePhotos,
+    );
+    await click("#close");
+    await click("nav button:nth-child(2)");
+    await click("[data-s=e2]");
+    await click("[data-s=e4]");
+    await p.waitForTimeout(500);
+    await settings();
+    await click("#ksSave");
+    await p.waitForFunction(
+      () => document.querySelector("#ksInfo").textContent === "Replay saved",
+    );
+    await click("#ksUnlink");
+    await p.waitForSelector("#ksPair");
+    const sent = await p.evaluate(() => window.sent);
+    assert.deepEqual(
+      sent.map((s) => s[0]),
+      ["pair", "privacy", "privacy", "privacy", "game", "unlink"],
+    );
+    assert.deepEqual(sent[4][1].moves, ["e2e4"]);
+    assert.deepEqual(sent[3][1], { reports: false, photos: false });
+    console.log(
+      "Mock Android bridge: pairing, opt-in, revocation, explicit replay and unlink passed",
+    );
+  } finally {
+    await browser.close();
+  }
+})();

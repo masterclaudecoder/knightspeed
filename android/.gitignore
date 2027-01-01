@@ -1,0 +1,16 @@
+out/
+www/
+node_modules/
+*.apk*
+board.png
+*.zip
+tracking.png
+idle.png
+wood.png
+indicators.png
+preview22.png
+sweep22.png
+training/detector.cjs
+sweep24.png
+
+__pycache__/

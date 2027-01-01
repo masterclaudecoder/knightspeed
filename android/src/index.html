@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <link rel="icon" href="icon-data" />
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><title>Knightspeed</title
+  ><link rel="stylesheet" href="style.css" />
+  <body>
+    <header>
+      <div class="brand"><!--logo-->Knightspeed</div>
+      <button id="time"></button
+      ><button id="settings" aria-label="Settings"></button>
+    </header>
+    <main>
+      <section id="game">
+        <div id="top" class="player"></div>
+        <div id="finder">
+          <div id="lens">
+            <video muted playsinline autoplay></video><canvas></canvas
+            ><span id="cameraGrade" hidden></span>
+          </div>
+          <div id="idle"></div>
+          <div id="status" role="status"></div>
+          <button id="missed" hidden>Missed move?</button>
+          <button id="sync" hidden>Sync board</button>
+          <button id="cameraTools" hidden aria-expanded="false">Tools</button>
+          <button id="scanHub" hidden aria-expanded="false">Scan board</button>
+          <div id="scanMenu" hidden>
+            <strong id="profileState"></strong
+            ><label id="profileChoice" hidden
+              >Use saved set<input type="checkbox" id="useSet"
+            /></label>
+            <button id="scan">Read position<small>Current board</small></button>
+            <button id="savedScan">
+              Last clear view<small>Saved frame</small>
+            </button>
+            <button id="sweep">
+              Learn my set<small>Starting layout</small>
+            </button>
+            <button id="closeup">Add one piece<small>Close-up</small></button>
+          </div>
+          <div id="toolMenu" hidden>
+            <button id="rotate">Rotate grid</button
+            ><button id="manual">Manual</button>
+          </div>
+        </div>
+        <div id="boardSpace"><div id="board"></div></div>
+        <div id="bottom" class="player"></div>
+        <div id="rail">
+          <button id="line"></button
+          ><button id="moveList" aria-label="Move list"></button>
+        </div>
+        <div id="controls">
+          <button id="camera" class="primary"></button
+          ><button id="undo" aria-label="Undo"></button
+          ><button id="run" aria-label="Start clock"></button
+          ><button id="flip" aria-label="Flip board"></button>
+        </div>
+      </section>
+      <section hidden id="review"></section>
+      <section hidden id="history"></section>
+    </main>
+    <nav></nav>
+    <dialog></dialog>
+    <div id="toast" role="status"></div>
+    <script src="app.js"></script>
+  </body>
+</html>

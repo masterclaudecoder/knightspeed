@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  /><title>Knightspeed | 3D sets</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: auto;
+      padding: 16px;
+      max-width: 980px;
+      background: #242320;
+      color: #fff;
+      font: 600 16px system-ui;
+      height: 100dvh;
+      min-height: 440px;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      gap: 14px;
+    }
+    header,
+    footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    h1 {
+      font-size: clamp(20px, 4vw, 27px);
+      letter-spacing: -0.04em;
+      margin: 0;
+    }
+    a {
+      color: #b4d991;
+      text-underline-offset: 4px;
+    }
+    nav {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 5px;
+    }
+    button {
+      border: none;
+      background: #3a3935;
+      color: inherit;
+      font: inherit;
+      font-size: clamp(13px, 3vw, 16px);
+      border-radius: 11px;
+      padding: 13px 3px;
+      cursor: pointer;
+    }
+    button[aria-pressed="true"],
+    footer a {
+      color: #20251a;
+      background: #a6d966;
+    }
+    main {
+      width: 100%;
+      height: 100%;
+      min-height: 0;
+      position: relative;
+      background: radial-gradient(ellipse at center, #766454, #403b34);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      position: absolute;
+      inset: 0;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    output {
+      position: absolute;
+      inset: 50% 0 auto;
+      text-align: center;
+      pointer-events: none;
+    }
+    footer button,
+    footer a {
+      padding: 14px 18px;
+      font-size: 15px;
+      text-align: center;
+      border-radius: 12px;
+      text-decoration: none;
+    }
+    footer a {
+      flex: 1;
+    }
+  </style>
+  <header>
+    <h1>Knightspeed 3D</h1>
+    <a href="/">Downloads</a>
+  </header>
+  <nav>
+    <button>Club</button><button>Marble</button><button>Ornate</button
+    ><button id="travel">Travel</button>
+  </nav>
+  <main><output>Loading…</output></main>
+  <footer>
+    <button id="fit">Reset view</button><a id="save" download>Download GLB</a>
+  </footer>
+  <script src="sets.js"></script>
+</html>

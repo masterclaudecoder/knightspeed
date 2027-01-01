@@ -1,0 +1,26 @@
+{
+  "name": "knightspeed",
+  "version": "3.1.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node tracking.cjs && node lattice.cjs && node classifier.cjs && node test.cjs && node camera.cjs && node far.cjs && node rally.cjs && node motion.cjs && node wood.cjs && node rotation.cjs && node sizes.cjs && node sound.cjs && node gestures.cjs && node cloud-ui.cjs",
+    "build": "bash build.sh",
+    "web": "bash web.sh"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "GPL-3.0-only",
+  "type": "commonjs",
+  "dependencies": {
+    "@fontsource-variable/nunito-sans": "^6.0.2",
+    "chess.js": "^1.4.0",
+    "esbuild": "^0.28.2",
+    "lucide": "^1.98.0",
+    "stockfish": "19.0.2"
+  },
+  "devDependencies": {
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3"
+  }
+}

@@ -1,0 +1,1899 @@
+import { capture, cloudPanel } from "./cloud";
+import { enter, switchPage } from "./motion";
+import { gameList } from "./history";
+import { gradeOrder, trail } from "./trails";
+import { overview, graph, inspectMove, notation, moveIcon } from "./analysis";
+import { moveSound, invalidate, soundPanel } from "./sound";
+import { logSettings, trace, recording } from "./log";
+import { undoInstructions } from "./undo";
+import { correction, pairFor } from "./correction";
+import {
+  standard,
+  diagram,
+  labels,
+  validateSet,
+  compare,
+  orient,
+} from "./layout";
+import { tools, ask, closeup } from "./crops";
+import { setupSweep } from "./sweep";
+import { learn } from "./classifier";
+import { finderArt } from "./idle";
+import { Chess } from "chess.js";
+import {
+  CircleCheck,
+  Ban,
+  Flashlight,
+  TriangleAlert,
+  Hand,
+  Volume2,
+  RefreshCw,
+  Timer,
+  BookOpen,
+  Crosshair,
+  Waypoints,
+  CornerUpRight,
+  Pencil,
+  ThumbsUp,
+  Settings,
+  Camera,
+  Undo2,
+  Play,
+  Pause,
+  ArrowUpDown,
+  ChartNoAxesColumn,
+  History,
+  LayoutGrid,
+  X,
+  List,
+  Clock3,
+  Plus,
+  ChevronRight,
+  ScanLine,
+  RotateCw,
+  Focus,
+  CameraOff,
+  Star,
+  Check,
+} from "lucide";
+import { analyze, tactic, stopReview, edition, switchEngine } from "./engine";
+import * as vision from "./vision";
+const $ = (s) => document.querySelector(s),
+  id = (n) => $("#" + n),
+  dlg = $("dialog");
+function icon(paths, size = 23) {
+  return (
+    '<svg width="' +
+    size +
+    '" height="' +
+    size +
+    '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+    paths
+      .map(
+        ([tag, o]) =>
+          "<" +
+          tag +
+          " " +
+          Object.entries(o)
+            .map(([k, v]) => k + '="' + v + '"')
+            .join(" ") +
+          "/>",
+      )
+      .join("") +
+    "</svg>"
+  );
+}
+const names = { w: "White", b: "Black" },
+  pages = ["game", "review", "history"],
+  read = (key, d) => JSON.parse(localStorage.getItem(key) || "null") ?? d;
+const undoReferences = new WeakMap();
+let diagnosis = null,
+  slide = null;
+let acceptedUntil = 0,
+  acceptedTimer;
+let live = true,
+  opening = false,
+  autoScan = false,
+  ready = false,
+  notice = "",
+  cameraError = false;
+const depths = { liveDepth: [6, 8, 10, 12], reviewDepth: [14, 16, 18] };
+function depthFor(key) {
+  const depth = read(key);
+  return depths[key].includes(depth) ? depth : key === "liveDepth" ? 10 : 14;
+}
+let deepJob = null;
+let minutes = read("minutes", 10),
+  inc = read("inc", 0),
+  lowLight = read("lowLight", true),
+  trails = read("trails", true),
+  badges = read("badges", true),
+  flip = false,
+  selected,
+  game,
+  startFen,
+  rows,
+  times,
+  running = false,
+  stamp,
+  tab = 0,
+  warning = "",
+  archives = read("archives", []),
+  view = null,
+  toastTimer,
+  paused = false;
+const initial = () => ({ w: minutes * 60000, b: minutes * 60000 });
+function save() {
+  localStorage.setItem(
+    "current",
+    JSON.stringify({ rows, times, minutes, inc, paused, startFen }),
+  );
+}
+function load(data) {
+  invalidate();
+  slide = null;
+  closeFeed();
+  warning = "";
+  selected = null;
+  running = false;
+  view = null;
+  startFen = data?.startFen;
+  game = new Chess(startFen);
+  rows = data?.rows || [];
+  times = data?.times || initial();
+  paused = data?.paused || false;
+  for (const r of rows) {
+    const m = game.move(r.lan);
+    if (!r.a) grade(m, r);
+  }
+  show(0);
+  save();
+  if (result()) deepReview(rows, startFen);
+}
+function toast(t) {
+  clearTimeout(toastTimer);
+  id("toast").textContent = t;
+  toastTimer = setTimeout(() => (id("toast").textContent = ""), 2400);
+}
+function modal(title, html) {
+  const replacing = dlg.open,
+    refresh =
+      replacing &&
+      dlg.querySelector(".inspect") &&
+      html.includes('class="inspect"');
+  const currentY = dlg.scrollTop;
+  dlg.innerHTML =
+    "<h2>" +
+    title +
+    '<button aria-label="Close" id="close">' +
+    icon(X) +
+    "</button></h2>" +
+    html;
+  id("close").onclick = () => dlg.close();
+  if (!dlg.open) dlg.showModal();
+  dlg.scrollTop = refresh ? currentY : 0;
+  if (replacing && !refresh) enter(dlg);
+}
+function result() {
+  if (times.w <= 0 || times.b <= 0)
+    return (times.w <= 0 ? "Black" : "White") + " wins on time";
+  if (game.isCheckmate())
+    return (game.turn() === "w" ? "Black" : "White") + " wins by mate";
+  if (game.isStalemate()) return "Stalemate";
+  if (game.isDraw()) return "Draw";
+  return "";
+}
+function clock(ms) {
+  const s = Math.ceil(ms / 1000);
+  return (
+    String(Math.floor(s / 60)).padStart(2, "0") +
+    ":" +
+    String(s % 60).padStart(2, "0")
+  );
+}
+function recovery(title, body) {
+  tick();
+  if (result()) return;
+  modal(title, body);
+  dlg.addEventListener(
+    "close",
+    () => {
+      if (running) stamp = performance.now();
+    },
+    { once: true },
+  );
+}
+function tick() {
+  if (!running) return;
+  const now = performance.now(),
+    c = game.turn();
+  if (
+    dlg.open &&
+    (id("manualMove") || id("confirmSync") || id("confirmUndo"))
+  ) {
+    stamp = now;
+    return;
+  }
+  times[c] = Math.max(0, times[c] - (now - stamp));
+  stamp = now;
+  id("clock" + c).textContent = clock(times[c]);
+  if (times[c] === 0) {
+    running = false;
+    closeFeed();
+    save();
+    render();
+    deepReview(rows, startFen);
+  }
+}
+function pause() {
+  tick();
+  running = false;
+  paused = true;
+  save();
+  render();
+}
+function start() {
+  if (result()) return;
+  cancelReview();
+  stamp = performance.now();
+  running = true;
+  paused = false;
+  render();
+}
+setInterval(tick, 100);
+setInterval(() => {
+  if (running) save();
+}, 1000);
+const colors = {
+  Brilliant: ["#26b6ae", "!!"],
+  Great: ["#5b99d7", "!"],
+  Book: ["#ac865d", icon(BookOpen, 15)],
+  Forced: ["#7b8691", icon(CornerUpRight, 16)],
+  Tricky: ["#995fc6", icon(Waypoints, 15)],
+  Miss: ["#e96b52", icon(X, 16)],
+  Best: ["#85ad48", icon(Star, 15)],
+  Excellent: ["#79ae93", icon(ThumbsUp, 15)],
+  Good: ["#8da5b3", icon(Check, 16)],
+  Inaccuracy: ["#f4bb39", "?!"],
+  Mistake: ["#ed8a38", "?"],
+  Blunder: ["#e55453", "??"],
+};
+function indicator(g) {
+  return g && trails ? trail(g) : colors[g];
+}
+function tint() {
+  return (badges && indicator(rows.at(-1)?.a?.grade)?.[0]) || "#add65b";
+}
+function mark(r) {
+  const g = r?.a?.grade;
+  const style = indicator(g);
+  return g
+    ? '<span class="mark' +
+        (trails ? " trail" : "") +
+        '" title="' +
+        g +
+        '" style="--grade:' +
+        style[0] +
+        '">' +
+        style[1] +
+        "</span>"
+    : "";
+}
+async function grade(m, r, feedback) {
+  const requested = edition;
+  const a = await analyze(m, depthFor("liveDepth"));
+  if (requested !== edition) return grade(m, r, feedback);
+  if (r.a?.engine === 19 && r.a.depth >= (a?.depth || 0)) return;
+  r.a = a;
+  id("translation")?.refresh?.(r);
+  if (!rows.includes(r)) {
+    if (archives.some((g) => g.rows.includes(r))) {
+      localStorage.setItem("archives", JSON.stringify(archives));
+      if (tab === 1) review();
+    }
+    return;
+  }
+  if (!r.a) toast("Stockfish unavailable");
+  else if (rows.at(-1) === r) feedback?.(r.a.grade);
+  save();
+  render();
+}
+function cancelReview() {
+  if (!deepJob) return;
+  deepJob = null;
+  stopReview();
+  if (tab === 1) review();
+}
+function completeAt(row, depth) {
+  return (
+    row.a?.engine === 19 &&
+    (row.a.edition || "Lite") === edition &&
+    row.a.depth >= depth
+  );
+}
+async function deepReview(list, fen) {
+  const depth = depthFor("reviewDepth");
+  if (!list.length || list.every((r) => completeAt(r, depth))) return;
+  cancelReview();
+  const job = (deepJob = { list, depth, fen });
+  if (tab === 1) review();
+  try {
+    const replay = new Chess(fen);
+    for (const r of list) {
+      const move = replay.move(r.lan);
+      if (completeAt(r, depth)) continue;
+      const a = await analyze(move, depth);
+      if (deepJob !== job) return;
+      if (!a) throw Error();
+      r.a = a;
+      id("translation")?.refresh?.(r);
+      if (list === rows) save();
+      else localStorage.setItem("archives", JSON.stringify(archives));
+      if (list === rows && r === list.at(-1)) render();
+      else if (tab === 1) review();
+    }
+  } catch {
+    if (deepJob === job) toast("Review interrupted");
+  } finally {
+    if (deepJob === job) cancelReview();
+  }
+}
+function play(from, to, promotion) {
+  tick();
+  if (result()) return;
+  if (
+    !promotion &&
+    game
+      .moves({ square: from, verbose: true })
+      .some((m) => m.to === to && m.promotion)
+  ) {
+    modal(
+      "Promote pawn",
+      '<div class="grid">' +
+        ["q", "r", "b", "n"]
+          .map(
+            (p) =>
+              '<button data-p="' +
+              p +
+              '"><img width="52" src="' +
+              game.turn() +
+              p.toUpperCase() +
+              '.png"></button>',
+          )
+          .join("") +
+        "</div>",
+    );
+    dlg.querySelectorAll("[data-p]").forEach(
+      (b) =>
+        (b.onclick = () => {
+          dlg.close();
+          play(from, to, b.dataset.p);
+        }),
+    );
+    return;
+  }
+  let m;
+  try {
+    m = game.move({ from, to, promotion });
+  } catch {
+    toast(from + " to " + to + " is illegal");
+    selected = null;
+    render();
+    return;
+  }
+  cancelReview();
+  const r = {
+    lan: m.lan,
+    san: m.san,
+    color: m.color,
+    time: { ...times },
+    tactic: tactic(m),
+  };
+  times[m.color] += inc * 1000;
+  if (vision.tracking()) undoReferences.set(r, vision.preMove());
+  rows.push(r);
+  slide = { move: m, start: performance.now() };
+  if (recording)
+    trace("move", { san: m.san, lan: m.lan, fen: game.fen(), clock: r.time });
+  selected = null;
+  diagnosis = null;
+  warning = "";
+  if (result()) {
+    running = false;
+    closeFeed();
+    live = false;
+    show(0);
+  } else if (!paused) start();
+  save();
+  render();
+  acknowledge();
+  grade(m, r, moveSound(running));
+  if (result()) deepReview(rows, startFen);
+}
+function tap(s) {
+  if (result()) return toast(result());
+  if (vision.tracking() && !warning) return toast("Stop tracking to edit");
+  if (s === selected) selected = null;
+  else if (game.get(s)?.color === game.turn()) selected = s;
+  else if (selected) {
+    if (vision.tracking()) {
+      const report = capture(
+        "manual",
+        labels(game.board()),
+        vision.currentView,
+        trackingMode,
+        toast,
+      );
+      closeFeed();
+      warning = "";
+      toast("Recalibrate camera after move");
+      play(selected, s);
+      report?.(labels(game.board()));
+      return;
+    }
+    return play(selected, s);
+  } else return toast(names[game.turn()] + " to move");
+  render();
+}
+function player(c) {
+  return (
+    '<div class="avatar ' +
+    c +
+    '"><img alt="" src="' +
+    c +
+    'P.png"></div>' +
+    '<span class="playerName">' +
+    names[c] +
+    "</span>" +
+    (rows.length && game.turn() === c && !result()
+      ? '<span class="turnCue" aria-hidden="true">to move</span>'
+      : "") +
+    '<div class="clock ' +
+    c +
+    (running && game.turn() === c ? " live" : "") +
+    (times[c] === 0 ? " flag" : "") +
+    '">' +
+    icon(paused && game.turn() === c ? Pause : Clock3, 17) +
+    '<span id="clock' +
+    c +
+    '">' +
+    clock(times[c]) +
+    "</span></div>"
+  );
+}
+function render() {
+  id("time").innerHTML = icon(Timer, 19) + minutes + " + " + inc;
+  for (const [el, c] of [
+    [id("top"), flip ? "w" : "b"],
+    [id("bottom"), flip ? "b" : "w"],
+  ]) {
+    const active = game.turn() === c && !result();
+    el.classList.toggle("moving", active);
+    el.setAttribute("aria-label", names[c] + (active ? " to move" : ""));
+    el.innerHTML = player(c);
+  }
+  const last = rows.at(-1),
+    legal = selected
+      ? game.moves({ square: selected, verbose: true }).map((m) => m.to)
+      : [];
+  let squares = game
+    .board()
+    .flat()
+    .map((p, i) => {
+      const file = "abcdefgh"[i % 8],
+        rank = 8 - (i >> 3),
+        s = file + rank;
+      const cl = [
+        ((i % 8) + rank) % 2 ? "dark" : "",
+        last?.lan.includes(s) ? "last" : "",
+        selected === s ? "chosen" : "",
+        legal.includes(s) ? (p ? "target capture" : "target") : "",
+        p?.type === "k" && p.color === game.turn() && game.isCheck()
+          ? "check"
+          : "",
+      ].join(" ");
+      return (
+        '<div data-s="' +
+        s +
+        '" class="square ' +
+        cl +
+        '">' +
+        (i % 8 === (flip ? 7 : 0) ? "<i>" + rank + "</i>" : "") +
+        (rank === (flip ? 8 : 1) ? "<b>" + file + "</b>" : "") +
+        (p
+          ? '<img draggable="false" alt="' +
+            p.color +
+            p.type +
+            '" src="' +
+            p.color +
+            p.type.toUpperCase() +
+            '.png">'
+          : "") +
+        (badges && last?.lan.slice(2, 4) === s ? mark(last) : "") +
+        "</div>"
+      );
+    });
+  id("board").style.setProperty("--move", tint());
+  id("board").innerHTML = (flip ? squares.reverse() : squares).join("");
+  if (
+    slide &&
+    !live &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches
+  ) {
+    const elapsed = performance.now() - slide.start;
+    if (elapsed < 190) {
+      const m = slide.move;
+      function glide(a, b) {
+        if (slide.reverse) [a, b] = [b, a];
+        const img = id("board").querySelector('[data-s="' + b + '"] img');
+        if (!img) return;
+        const sign = flip ? -1 : 1;
+        const x = ((a.charCodeAt(0) - b.charCodeAt(0)) * sign * 100) / 0.96;
+        const y = ((b[1] - a[1]) * sign * 100) / 0.96;
+        img.style.zIndex = 3;
+        const anim = img.animate(
+          [
+            { transform: "translate(" + x + "%," + y + "%)" },
+            { transform: "translate(0,0)" },
+          ],
+          {
+            duration: 190,
+            delay: -elapsed,
+            easing: "cubic-bezier(.2,.8,.24,1)",
+          },
+        );
+        anim.onfinish = () => (img.style.zIndex = "");
+      }
+      glide(m.from, m.to);
+      const rank = m.from[1];
+      if (m.flags.includes("k")) glide("h" + rank, "f" + rank);
+      if (m.flags.includes("q")) glide("a" + rank, "d" + rank);
+    }
+  }
+  id("run").innerHTML = icon(running ? Pause : Play);
+  id("run").ariaLabel = running ? "Pause clock" : "Start clock";
+  id("run").disabled = !!result();
+  id("undo").disabled = !rows.length;
+  cameraControls();
+  line();
+  if (tab === 1) review();
+  if (tab === 2) history(false);
+}
+function line() {
+  const last = rows.at(-1),
+    end = result(),
+    el = id("line");
+  const grade = badges && last?.a?.grade;
+  el.className =
+    warning && !end ? (diagnosis?.illegal ? "warn illegal" : "warn") : "";
+  el.innerHTML = end
+    ? icon(CircleCheck, 18) + end
+    : warning
+      ? icon(diagnosis?.illegal ? Ban : TriangleAlert, 18) +
+        warning +
+        icon(ChevronRight, 16)
+      : last
+        ? moveIcon(last) +
+          notation(last.san) +
+          (grade
+            ? '<span class="verdict" style="--accent:' +
+              tint() +
+              '">' +
+              mark(last) +
+              grade +
+              "</span>"
+            : "") +
+          icon(ChevronRight, 16)
+        : icon(Clock3, 18) + names[game.turn()] + " to move";
+}
+function show(i) {
+  if (i === 2) delete id("history").dataset.key;
+  tab = i;
+  pages.forEach((p, j) => (id(p).hidden = i !== j));
+  const selectedTab = i ? i + 1 : live ? 0 : 1;
+  id("game").classList.toggle("liveView", live);
+  $("nav").innerHTML = ["Camera", "Board", "Analysis", "History"]
+    .map(
+      (t, j) =>
+        '<button class="' +
+        (selectedTab === j ? "active" : "") +
+        '">' +
+        icon([Camera, LayoutGrid, ChartNoAxesColumn, History][j], 23) +
+        t +
+        "</button>",
+    )
+    .join("");
+  $("nav")
+    .querySelectorAll("button")
+    .forEach(
+      (b, j) =>
+        (b.onclick = () => {
+          if (j === selectedTab && !view && j > 0) return;
+          switchPage(j > selectedTab ? 1 : -1, () => {
+            view = null;
+            if (j < 2) live = j === 0;
+            if (j !== 0 && !vision.tracking() && (vision.active() || opening))
+              closeFeed();
+            show(Math.max(0, j - 1));
+            if (j === 0 && !vision.active() && !opening && !result())
+              openFeed();
+          });
+        }),
+    );
+  $("main").scrollTop = 0;
+  render();
+  window.scrollTo(0, 0);
+}
+let down;
+id("board").onpointerdown = (e) => {
+  down = e.target.closest("[data-s]")?.dataset.s;
+};
+id("board").onpointercancel = () => (down = null);
+id("board").onpointerup = (e) => {
+  const s = document.elementFromPoint(e.clientX, e.clientY)?.closest("[data-s]")
+    ?.dataset.s;
+  if (!s || !down) return;
+  if (s !== down && game.get(down)?.color === game.turn()) selected = down;
+  tap(s);
+  down = null;
+};
+id("settings").innerHTML = icon(Settings, 25);
+id("undo").innerHTML = icon(Undo2);
+id("flip").innerHTML = icon(ArrowUpDown);
+id("flip").onclick = () => {
+  flip = !flip;
+  render();
+};
+id("run").onclick = () => (running ? pause() : start());
+function undoMove(camera = false) {
+  if (!camera) closeFeed();
+  clearTimeout(acceptedTimer);
+  acceptedUntil = 0;
+  warning = "";
+  running = false;
+  paused = true;
+  cancelReview();
+  times = rows.pop().time;
+  invalidate();
+  const undone = game.undo();
+  slide = { move: undone, reverse: true, start: performance.now() };
+  if (recording) trace("undo", { fen: game.fen() });
+  selected = null;
+  save();
+  render();
+}
+id("undo").onclick = () => {
+  if (!rows.length) return;
+  if (!vision.tracking()) {
+    undoMove();
+    return toast("Move undone. Clock paused.");
+  }
+  const last = rows.at(-1),
+    target = undoReferences.get(last);
+  const move = game.history({ verbose: true }).at(-1);
+  const before = labels(new Chess(move.before).board()),
+    after = labels(game.board());
+  const changed = before.flatMap((p, i) => (p === after[i] ? [] : [i]));
+  const reportUndo = capture(
+    "undo",
+    after,
+    vision.currentView,
+    trackingMode,
+    toast,
+  );
+  const resume = running,
+    wasPaused = paused;
+  recovery(
+    "Undo " + move.san + "?",
+    diagram(before, changed) +
+      undoInstructions(move) +
+      '<small id="undoState" role="status">Restore marked pieces.</small><button class="primary" id="confirmUndo" disabled>Continue</button><button id="verifyUndo" hidden>Verify manually</button>',
+  );
+  if (!dlg.open) return;
+  orient();
+  const button = id("confirmUndo"),
+    manual = id("verifyUndo"),
+    status = id("undoState");
+  let verifying = !target;
+  const since = performance.now();
+  function update() {
+    const state = vision.restoreState(target, changed);
+    const ready = state === "match" || (verifying && state === "check");
+    button.disabled = !ready;
+    manual.hidden =
+      verifying || state !== "check" || performance.now() - since < 1800;
+    const message =
+      state === "match"
+        ? "Board matches"
+        : state === "wait"
+          ? "Keep the board visible."
+          : verifying
+            ? "Check marked squares."
+            : "Restore marked pieces.";
+    if (status.textContent !== message) status.textContent = message;
+    const label = verifying ? "Continue" : "Continue";
+    if (button.textContent !== label) button.textContent = label;
+    return ready;
+  }
+  const timer = setInterval(update, 120);
+  dlg.addEventListener("close", () => clearInterval(timer), { once: true });
+  manual.onclick = () => {
+    verifying = true;
+    update();
+  };
+  button.onclick = () => {
+    if (!update() || !vision.start()) return;
+    dlg.close();
+    undoMove(true);
+    reportUndo?.(labels(game.board()));
+    paused = wasPaused;
+    if (resume) start();
+    else render();
+    save();
+    toast("Undone. " + names[game.turn()] + " to move");
+  };
+};
+id("moveList").innerHTML = icon(List, 20);
+id("moveList").onclick = () =>
+  switchPage(1, () => {
+    show(1);
+    id("moves")?.scrollIntoView({ block: "start" });
+  });
+id("line").onclick = () => {
+  if (warning && vision.tracking()) return id("sync").click();
+  if (result() || !rows.length) return switchPage(1, () => show(1));
+  inspectMove(rows, startFen, rows.length - 1, modal, icon, mark);
+};
+function closeFeed() {
+  clearTimeout(acceptedTimer);
+  acceptedUntil = 0;
+  vision.stop();
+  autoScan = opening = ready = false;
+  diagnosis = null;
+  notice = warning = "";
+}
+
+function acknowledge() {
+  const last = rows.at(-1);
+  if (!last || !vision.tracking()) return;
+  acceptedUntil = performance.now() + 850;
+  notice = "Tracking";
+  clearTimeout(acceptedTimer);
+  acceptedTimer = setTimeout(() => {
+    acceptedUntil = 0;
+    cameraControls();
+  }, 875);
+  cameraControls();
+}
+function cameraControls() {
+  const on = vision.active(),
+    locked = vision.tracking(),
+    frozen = vision.frozen();
+  const finder = id("finder");
+  finder.classList.toggle("stream", on);
+  finder.classList.toggle("frozen", frozen);
+  if (!on) {
+    id("idle").innerHTML =
+      (cameraError ? icon(CameraOff, 48) : finderArt) +
+      "<b>" +
+      (cameraError
+        ? "Camera unavailable"
+        : opening
+          ? "Opening camera…"
+          : result() || "Frame the full board") +
+      "</b>" +
+      (cameraError
+        ? "<small>Allow camera access in Settings</small>"
+        : opening
+          ? ""
+          : '<button id="position">' +
+            icon(Pencil, 15) +
+            "Set position</button>");
+    if (id("position")) id("position").onclick = () => editPosition();
+  }
+  const accepted =
+    locked &&
+    performance.now() < acceptedUntil &&
+    !!rows.length &&
+    notice !== "On hold";
+  const status = id("status");
+  const guidance = {
+    "No match": "Move unclear",
+    "Check glare": "Tilt away from glare",
+    "View blocked": "Clear the board view",
+  };
+  const caption = accepted
+    ? rows.at(-1).san + " recorded"
+    : notice === "Check position" && vision.suggestedMove()
+      ? "Review move"
+      : guidance[notice] || notice;
+  status.dataset.illegal = caption === "Illegal move";
+  status.dataset.accepted = accepted;
+  if (
+    status.textContent !== caption ||
+    status.dataset.confirmed !== String(accepted)
+  ) {
+    const pictogram =
+      caption === "Illegal move"
+        ? Ban
+        : accepted || caption === "Review move"
+          ? CircleCheck
+          : /Hand/.test(caption)
+            ? Hand
+            : /No match|View blocked|Show all corners|Piece displaced|Check position|Check alignment|Check glare/.test(
+                  notice,
+                )
+              ? TriangleAlert
+              : /Reacquiring|Aligning/.test(caption)
+                ? RefreshCw
+                : ScanLine;
+    status.dataset.confirmed = accepted;
+    status.getAnimations().forEach((a) => a.cancel());
+    status.innerHTML = icon(pictogram, 17);
+    status.append(document.createTextNode(caption));
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
+      status.animate(
+        [
+          { opacity: 0.72, transform: "translateY(2px)" },
+          { opacity: 1, transform: "translateY(0)" },
+        ],
+        { duration: 150, easing: "ease-out" },
+      );
+  }
+  const hint = notice === "Check position" && vision.suggestedMove();
+  const prompt = hint ? "Review move" : "Add move";
+  if (!id("missed").firstElementChild || id("missed").textContent !== prompt)
+    id("missed").innerHTML = icon(hint ? CircleCheck : Pencil, 15) + prompt;
+  id("missed").classList.toggle("primary", !!hint);
+  id("missed").hidden = !locked || !!result();
+
+  id("status").dataset.alert =
+    !accepted &&
+    /No match|View blocked|Piece displaced|Check position|Check alignment|Hold steady|Reacquiring|Show all corners|Check glare/.test(
+      notice,
+    );
+  id("sync").hidden =
+    !locked ||
+    !!result() ||
+    ![
+      "No match",
+      "Piece displaced",
+      "Illegal move",
+      "Check position",
+      "Check alignment",
+    ].includes(notice);
+  if (!id("sync").firstElementChild)
+    id("sync").innerHTML = icon(RefreshCw, 15) + "Compare";
+  const hide = !on || locked;
+  id("cameraTools").hidden = hide || frozen;
+  id("scanHub").hidden = hide || frozen;
+  if (hide || frozen) {
+    menu(false);
+    scanMenu(false);
+  }
+  id("scan").hidden = frozen || (!ready && !!vision.lastFrame());
+  if (!id("scan").dataset.busy)
+    id("scan").disabled = !ready && !vision.lastFrame();
+  id("savedScan").hidden = frozen || ready || !vision.lastFrame();
+  const button = id("camera");
+  button.disabled = opening || (on && !locked && !ready && !frozen);
+  button.innerHTML = frozen
+    ? "Cancel"
+    : result()
+      ? icon(Plus) + "New game"
+      : locked
+        ? icon(CameraOff, 20) + "Stop"
+        : on
+          ? icon(ScanLine, 20) + "Track"
+          : icon(Camera, 20) + (cameraError ? "Retry" : "Open camera");
+  if (result()) button.disabled = false;
+}
+function menu(open) {
+  id("toolMenu").hidden = !open;
+  id("cameraTools").setAttribute("aria-expanded", open);
+  id("cameraTools").innerHTML =
+    icon(open ? X : Focus, 18) + (open ? "Close" : "Tools");
+}
+menu(false);
+function activeSamples() {
+  return useSet ? references : [];
+}
+function profileState() {
+  return references.length
+    ? useSet
+      ? "Saved set active"
+      : "Saved set off"
+    : "Standard recognition";
+}
+function scanMenu(open) {
+  const hub = id("scanHub");
+  if (hub.firstChild?.nodeType === 1 && open === !id("scanMenu").hidden) return;
+  hub.innerHTML =
+    icon(open ? X : ScanLine, 18) + (open ? "Close" : "Scan board");
+  hub.setAttribute("aria-expanded", open);
+  id("scanMenu").hidden = !open;
+  if (open) {
+    id("profileState").textContent = profileState();
+    id("profileChoice").hidden = !references.length;
+    id("useSet").checked = useSet;
+  }
+}
+scanMenu(false);
+id("scanHub").onclick = () => {
+  menu(false);
+  scanMenu(id("scanMenu").hidden);
+};
+id("scanMenu").onclick = (e) => {
+  if (e.target.closest("button")) scanMenu(false);
+};
+id("cameraTools").onclick = () => {
+  scanMenu(false);
+  menu(id("toolMenu").hidden);
+};
+id("toolMenu").onclick = () => {
+  if (!vision.frozen()) menu(false);
+};
+function openFeed() {
+  if (opening || vision.active()) return;
+  if (running) pause();
+  live = true;
+  opening = true;
+  ready = false;
+  selected = null;
+  cameraError = false;
+  show(0);
+  if (recording) trace("camera", { fen: game.fen() });
+  let pairKey,
+    cachedPair,
+    legalFen,
+    legalMoves,
+    pending,
+    since,
+    shownHint,
+    lastWarning = 0,
+    pendingWarning = "",
+    pendingDetail = null;
+  vision.setup({
+    status(text, canStart) {
+      if (autoScan && canStart && !dlg.open && !vision.tracking()) {
+        autoScan = false;
+        scanPieces();
+      }
+      if (vision.tracking() && text.startsWith("Checking"))
+        text = "Checking move";
+      if (vision.tracking() && text !== "On hold") {
+        const now = performance.now();
+        if (text !== pending) {
+          pending = text;
+          since = now;
+        }
+        // A short-lived candidate gets an amber outline, not another caption.
+        const delay =
+          text === "Hand in view"
+            ? 120
+            : text === "Tracking"
+              ? 190
+              : text === "Check position" || text === "Check alignment"
+                ? 520
+                : /No match|Check glare|View blocked/.test(text)
+                  ? 550
+                  : text.startsWith("Checking")
+                    ? 420
+                    : 320;
+        if (text !== notice && now - since < delay) return;
+        // Don't cycle through competing square names while evidence fluctuates.
+        if (
+          text === notice &&
+          warning &&
+          pendingWarning &&
+          warning !== pendingWarning &&
+          now - lastWarning < 650
+        )
+          return;
+        if (warning !== pendingWarning) lastWarning = now;
+      } else pending = null;
+      if (text !== "On hold") diagnosis = pendingDetail;
+      if (warning !== pendingWarning && text !== "On hold") {
+        warning = pendingWarning;
+        line();
+      }
+      const hint = vision.suggestedMove()?.lan;
+      if (
+        !opening &&
+        text === notice &&
+        ready === canStart &&
+        hint === shownHint
+      )
+        return;
+      shownHint = hint;
+      opening = false;
+      notice = text;
+      ready = canStart;
+      cameraControls();
+    },
+    references: activeSamples,
+    lowLight: () => lowLight,
+    illegal: () => diagnosis?.illegal,
+    mode: () => trackingMode,
+    position: () => game.board().flat(),
+    last: () => rows.at(-1)?.lan,
+    tint,
+    badge: () => (badges ? mark(rows.at(-1)) : ""),
+    pair: (cells) => {
+      const key = game.fen() + ":" + cells.join(",");
+      if (key !== pairKey) {
+        cachedPair = pairFor(game, cells);
+        pairKey = key;
+      }
+      return cachedPair;
+    },
+    replies: (move) => new Chess(move.after).moves({ verbose: true }),
+    play: recordCameraMoves,
+    moves: () => {
+      const fen = game.fen();
+      if (fen !== legalFen) {
+        legalMoves = game.moves({ verbose: true });
+        legalFen = fen;
+      }
+      return legalMoves;
+    },
+    turn: () => game.turn(),
+    highlighted: () =>
+      ["Illegal move", "Piece displaced", "Check position"].includes(notice) &&
+      !dlg.open
+        ? diagnosis?.cells
+        : undefined,
+    warn: (w, detail) => {
+      pendingDetail = detail;
+      pendingWarning = w;
+    },
+    lost: () => {
+      if (id("confirmUndo")) dlg.close();
+      closeFeed();
+      cameraError = true;
+      pause();
+    },
+    enabled: () => !paused && !dlg.open && !result(),
+  });
+}
+function recordCameraMoves(moves) {
+  for (const move of moves) {
+    play(move.from, move.to, move.promotion);
+    if (moves.length > 1) undoReferences.delete(rows.at(-1));
+  }
+}
+id("missed").onclick = () => {
+  const report = capture(
+    "missed",
+    labels(game.board()),
+    vision.currentView,
+    trackingMode,
+    toast,
+  );
+  correction(game, diagnosis?.cells, recovery, icon(RotateCw, 18), (moves) => {
+    if (!vision.tracking() || result() || !moves.length || !vision.start())
+      return false;
+    dlg.close();
+    recordCameraMoves(moves);
+    report?.(labels(game.board()));
+    return true;
+  });
+};
+id("sync").onclick = () => {
+  recovery(
+    "Compare boards",
+    diagram(labels(game.board()), diagnosis?.cells) +
+      '<p id="syncHelp">Clock held. ' +
+      (diagnosis?.detail || "Restore this position or enter a missed move.") +
+      '</p><button id="recoverMove">' +
+      icon(Pencil, 17) +
+      'Add move</button><button id="confirmSync" class="primary">' +
+      icon(Check, 19) +
+      "Pieces match</button>",
+  );
+  if (!dlg.open) return;
+  orient();
+  compare(vision.currentView(), "Recorded", vision.orientation());
+  id("recoverMove").onclick = id("missed").onclick;
+  id("confirmSync").onclick = () => {
+    if (!vision.start()) {
+      id("syncHelp").textContent = "Hold steady and retry.";
+      return;
+    }
+    warning = "";
+    dlg.close();
+    render();
+  };
+};
+id("manual").onclick = () => vision.manual();
+id("rotate").onclick = () => vision.rotateGrid();
+id("camera").onclick = () => {
+  if (vision.frozen()) return vision.manual();
+  if (result()) return newGame();
+  if (vision.tracking()) {
+    closeFeed();
+    pause();
+    return;
+  }
+  if (!vision.active()) return openFeed();
+  if (vision.start()) {
+    paused = false;
+    warning = "";
+    if (rows.length) start();
+    render();
+  }
+};
+function archive() {
+  if (!rows.length) return;
+  archives.unshift({
+    startFen,
+    rows,
+    times,
+    minutes,
+    inc,
+    date: new Date().toLocaleDateString(),
+    result: result() || "Unfinished",
+  });
+  let recent = 0;
+  archives = archives.filter((a) => a.archived || ++recent <= 50);
+  localStorage.setItem("archives", JSON.stringify(archives));
+}
+function newGame() {
+  modal(
+    "New game",
+    "<p>" +
+      profileState() +
+      (rows.length ? ". Current game goes to History." : ".") +
+      '</p><button class="primary">' +
+      icon(LayoutGrid, 19) +
+      'Starting position</button><button class="wide" id="newScan">' +
+      icon(ScanLine, 19) +
+      "Scan current board</button>",
+  );
+  dlg.querySelector(".primary").onclick = () => {
+    const reopen = vision.active();
+    tick();
+    archive();
+    dlg.close();
+    load();
+    if (reopen) openFeed();
+  };
+  id("newScan").onclick = () => {
+    if (running) pause();
+    dlg.close();
+    if (vision.tracking()) closeFeed();
+    openFeed();
+    autoScan = true;
+    if (ready) {
+      autoScan = false;
+      scanPieces();
+    }
+  };
+}
+id("settings").onclick = () => {
+  modal(
+    "Settings",
+    '<label>Move indicators<select id="indicatorStyle"><option value="trails">Ski trails</option><option value="classic">Classic</option><option value="off">Off</option></select></label><label>Stockfish 19<select id="edition"><option>Lite</option><option>Standard</option></select></label><button class="wide" id="change">Time control</button><button class="wide" id="new">New game</button>',
+  );
+  id("change").insertAdjacentHTML(
+    "beforebegin",
+    '<label>Tracking<select id="trackMode"><option value="full">Full auto</option><option value="auto">Automatic</option><option value="steady">Wait longer</option><option value="review">Confirm moves</option></select></label>',
+  );
+  id("trackMode").parentElement.insertAdjacentHTML(
+    "afterend",
+    '<small id="fullHint">No prompts. Promotes to queen.</small><label>Low-light boost<input type="checkbox" id="lowLight"></label><button class="wide" id="lamp"></button>',
+  );
+  id("lowLight").checked = lowLight;
+  id("lowLight").onchange = (e) => {
+    lowLight = e.target.checked;
+    localStorage.setItem("lowLight", lowLight);
+    vision.exposureChanged();
+  };
+  const button = id("lamp");
+  function paintLamp() {
+    button.disabled = !vision.lampAvailable();
+    button.setAttribute("aria-pressed", vision.lampOn());
+    button.innerHTML =
+      icon(Flashlight, 18) +
+      (!vision.active()
+        ? "Lamp needs camera"
+        : button.disabled
+          ? "Lamp unavailable"
+          : vision.lampOn()
+            ? "Turn lamp off"
+            : "Turn lamp on");
+  }
+  paintLamp();
+  button.onclick = async () => {
+    button.disabled = true;
+    if (!(await vision.setLamp(!vision.lampOn()))) toast("Lamp unavailable");
+    paintLamp();
+  };
+  id("fullHint").hidden = trackingMode !== "full";
+  id("trackMode").value = trackingMode;
+  id("trackMode").onchange = (e) => {
+    trackingMode = e.target.value;
+    id("fullHint").hidden = trackingMode !== "full";
+    localStorage.setItem("trackingMode", trackingMode);
+  };
+  const engineSelect = id("edition");
+  engineSelect.value = edition;
+  engineSelect.onchange = () => {
+    const job = deepJob;
+    cancelReview();
+    switchEngine(engineSelect.value);
+    if (job) deepReview(job.list, job.fen);
+    if (tab === 1) review();
+  };
+  for (const [key, label] of [
+    ["liveDepth", "Live depth"],
+    ["reviewDepth", "Review depth"],
+  ]) {
+    const field = document.createElement("label");
+    field.textContent = label;
+    const select = document.createElement("select");
+    select.id = key;
+    for (const depth of depths[key]) select.add(new Option(depth, depth));
+    select.value = depthFor(key);
+    select.onchange = () => {
+      localStorage.setItem(key, select.value);
+      if (key === "reviewDepth") {
+        const job = deepJob;
+        cancelReview();
+        if (!running && (view || result() || job?.list === rows))
+          deepReview(view?.rows || rows, view ? view.startFen : startFen);
+        if (tab === 1) review();
+      }
+    };
+    field.append(select);
+    id("change").before(field);
+  }
+  id("indicatorStyle").value = badges ? (trails ? "trails" : "classic") : "off";
+  id("indicatorStyle").onchange = (e) => {
+    badges = e.target.value !== "off";
+    if (badges) trails = e.target.value === "trails";
+    localStorage.setItem("trails", trails);
+    localStorage.setItem("badges", badges);
+    render();
+  };
+  if (references.length) {
+    const forget = document.createElement("button");
+    forget.className = "wide";
+    forget.textContent = "Forget learned set";
+    forget.onclick = () => {
+      if (saveProfiles([], [])) {
+        forget.remove();
+        toast("Set forgotten");
+      }
+    };
+    id("new").after(forget);
+  }
+  soundPanel(id("change"), icon(Volume2, 19));
+  cloudPanel(icon, toast, view || { rows, startFen, times, minutes, inc });
+  logSettings(dlg, () => game.fen());
+  id("change").onclick = () => id("time").click();
+  id("new").onclick = newGame;
+};
+id("time").onclick = () => {
+  modal(
+    "Time control",
+    '<div class="grid">' +
+      [
+        [1, 0],
+        [3, 2],
+        [5, 0],
+        [10, 0],
+        [15, 10],
+        [30, 0],
+      ]
+        .map(
+          ([m, i]) =>
+            '<button data-m="' +
+            m +
+            '" data-i="' +
+            i +
+            '">' +
+            m +
+            " + " +
+            i +
+            "</button>",
+        )
+        .join("") +
+      '</div><label>Minutes<input id="min" type="number" value="' +
+      minutes +
+      '"></label><label>Increment (sec)<input id="inc" type="number" value="' +
+      inc +
+      '"></label><p>1–180 minutes, 0–120 seconds</p><button class="primary">' +
+      (rows.length ? "Save game and restart" : "Set clock") +
+      "</button>",
+  );
+  dlg.querySelectorAll("[data-m]").forEach(
+    (b) =>
+      (b.onclick = () => {
+        id("min").value = b.dataset.m;
+        id("inc").value = b.dataset.i;
+      }),
+  );
+  dlg.querySelector(".primary").onclick = () => {
+    const m = +id("min").value,
+      i = +id("inc").value;
+    if (
+      !Number.isInteger(m) ||
+      !Number.isInteger(i) ||
+      m < 1 ||
+      m > 180 ||
+      i < 0 ||
+      i > 120
+    ) {
+      dlg.querySelector("p").style.color = "salmon";
+      return;
+    }
+    tick();
+    archive();
+    minutes = m;
+    inc = i;
+    localStorage.setItem("minutes", m);
+    localStorage.setItem("inc", i);
+    dlg.close();
+    load();
+  };
+};
+function review() {
+  const list = view?.rows || rows;
+  const opened = ["patterns", "grades"].filter((key) => id(key)?.open);
+  let html =
+    '<div class="reviewHeader"><h2>' +
+    (view ? view.date : "Analysis") +
+    '</h2><div id="engineReview"></div></div>';
+  if (!list.length) {
+    id("review").innerHTML =
+      html +
+      '<div class="emptyReview">' +
+      icon(ChartNoAxesColumn, 44) +
+      '<h2>No moves yet</h2><button class="primary" id="return">Back to game</button></div>';
+    id("return").onclick = () => switchPage(-1, () => show(0));
+    return;
+  }
+  html +=
+    overview(list, icon) +
+    graph(list) +
+    '<details class="fold" id="grades"><summary>' +
+    icon(Star, 18) +
+    "Move grades</summary>" +
+    (trails
+      ? '<small class="trailKey">Stripes for accuracy, diamonds for errors.</small>'
+      : "") +
+    '<div class="legend">' +
+    gradeOrder
+      .map(
+        (g) =>
+          '<button data-grade="' +
+          g +
+          '">' +
+          mark({ a: { grade: g } }) +
+          g +
+          "<strong>" +
+          list.filter((r) => r.a?.grade === g).length +
+          "</strong></button>",
+      )
+      .join("") +
+    '</div></details><div id="moves"><small></small><small>White</small><small>Black</small></div>';
+  const fullmove = Number(
+    (view?.startFen || (!view && startFen) || "").split(" ")[5] || 1,
+  );
+  const display = list[0]?.color === "b" ? [null, ...list] : list;
+  for (let i = 0; i < display.length; i += 2) {
+    html +=
+      '<div class="move">' +
+      (fullmove + i / 2) +
+      "." +
+      display
+        .slice(i, i + 2)
+        .map((r, j) =>
+          !r
+            ? "<span></span>"
+            : '<button data-row="' +
+              (i + j - (display === list ? 0 : 1)) +
+              '">' +
+              notation(r.san) +
+              mark(r) +
+              "</button>",
+        )
+        .join("") +
+      "</div>";
+  }
+  // Keep the summary, folds and scroll anchor mounted as each engine result arrives.
+  const root = id("review"),
+    next = document.createElement("template");
+  next.innerHTML = html;
+  const nodes = [...next.content.children];
+  if (root.children.length === nodes.length && root.querySelector("#grades")) {
+    nodes.forEach((node, i) => {
+      const old = root.children[i];
+      if (old.id !== node.id || old.tagName !== node.tagName) {
+        old.replaceWith(node);
+        return;
+      }
+      if (old.classList.contains("reviewHeader")) {
+        old.querySelector("h2").textContent =
+          node.querySelector("h2").textContent;
+        return;
+      }
+      if (old.innerHTML !== node.innerHTML) {
+        if (
+          old.tagName === "DETAILS" &&
+          old.children.length === node.children.length
+        )
+          old.lastElementChild.replaceWith(node.lastElementChild);
+        else old.replaceChildren(...node.childNodes);
+      }
+    });
+  } else root.replaceChildren(...nodes);
+  for (const key of opened) id(key).open = true;
+  const inspect = (i) =>
+    inspectMove(list, view ? view.startFen : startFen, i, modal, icon, mark);
+  id("metrics").onclick = () =>
+    modal(
+      "Game stats",
+      "<p>Lichess estimate after 10 scored turns per side. Average error about 300 points on annotated online games. Short games and shallow searches are less reliable. This is not a FIDE rating.</p><p>Precise moves lose under 0.35 pawns or match Stockfish.</p><p>Errors count misses, mistakes and blunders.</p><p>100 cp = 1 pawn. Average loss caps each move at 500 cp.</p>",
+    );
+  if (id("advantage"))
+    id("advantage").onclick = (e) => {
+      const rect = e.currentTarget.querySelector("svg").getBoundingClientRect();
+      const i = e.detail
+        ? Math.round(((e.clientX - rect.left) * list.length) / rect.width) - 1
+        : list.length - 1;
+      inspect(Math.min(list.length - 1, Math.max(0, i)));
+    };
+  id("review")
+    .querySelectorAll("[data-inspect]")
+    .forEach((b) => (b.onclick = () => inspect(Number(b.dataset.inspect))));
+  const panel = id("engineReview");
+  panel.replaceChildren();
+  if (list.length) {
+    const depth = depthFor("reviewDepth"),
+      count = list.filter((r) => completeAt(r, depth)).length;
+    const active = deepJob?.list === list;
+    if (active || (!running && !vision.tracking() && count < list.length)) {
+      const button = document.createElement("button");
+      button.id = "deepReview";
+      button.className = "reviewAction";
+      button.textContent = active
+        ? "Stop review  " + count + " / " + list.length
+        : "Review at depth " + depth;
+      button.onclick = () =>
+        active
+          ? cancelReview()
+          : deepReview(list, view ? view.startFen : startFen);
+      panel.append(button);
+    } else {
+      panel.innerHTML =
+        "<small>" +
+        (count === list.length
+          ? edition + " / Depth " + depth
+          : vision.tracking()
+            ? "Live tracking"
+            : "Live analysis") +
+        "</small>";
+    }
+  }
+  const descriptions = {
+    Brilliant: "A strong piece sacrifice.",
+    Great: "Much stronger than the alternatives.",
+    Book: "Known opening move.",
+    Forced: "The only legal move.",
+    Tricky: "A risky tactical threat.",
+    Miss: "A missed winning chance.",
+    Best: "Stockfish’s first choice or checkmate.",
+    Excellent: "Within 35 centipawns of the top line.",
+    Good: "A loss of 35 to 74 centipawns.",
+    Inaccuracy: "A loss of 75 to 149 centipawns.",
+    Mistake: "A loss of 150 to 299 centipawns.",
+    Blunder: "A loss of at least 300 centipawns.",
+  };
+  id("review")
+    .querySelectorAll("[data-grade]")
+    .forEach(
+      (b) =>
+        (b.onclick = () => {
+          const g = b.dataset.grade;
+          modal(
+            g,
+            "<p>" +
+              descriptions[g] +
+              "</p>" +
+              list
+                .filter((r) => r.a?.grade === g)
+                .map(
+                  (r) =>
+                    '<button class="wide" data-detail="' +
+                    list.indexOf(r) +
+                    '">' +
+                    names[r.color] +
+                    " " +
+                    notation(r.san) +
+                    mark(r) +
+                    "</button>",
+                )
+                .join(""),
+          );
+          dlg
+            .querySelectorAll("[data-detail]")
+            .forEach(
+              (b) => (b.onclick = () => inspect(Number(b.dataset.detail))),
+            );
+        }),
+    );
+  id("review")
+    .querySelectorAll("[data-row]")
+    .forEach((b) => (b.onclick = () => inspect(Number(b.dataset.row))));
+}
+let archiveFilter = false;
+function history(force = true) {
+  const root = id("history");
+  const key = JSON.stringify([
+    rows.length,
+    minutes,
+    inc,
+    result(),
+    archives.length,
+    archiveFilter,
+  ]);
+  if (!force && root.dataset.key === key) return;
+  root.dataset.key = key;
+  gameList(
+    id("history"),
+    archives,
+    { rows, minutes, inc, result: result() || "In progress" },
+    icon,
+    (a) =>
+      switchPage(-1, () => {
+        view = a;
+        show(1);
+      }),
+    newGame,
+    (action, a) => {
+      if (action === "filter") {
+        archiveFilter = a;
+        history();
+        return;
+      }
+      function saveList(next) {
+        try {
+          localStorage.setItem("archives", JSON.stringify(next));
+        } catch {
+          toast("Storage full");
+          return false;
+        }
+        archives = next;
+        history();
+        return true;
+      }
+      if (action === "store") {
+        const prior = a.archived;
+        a.archived = !prior;
+        if (!saveList(archives)) a.archived = prior;
+        else toast(a.archived ? "Game archived" : "Game restored");
+      } else {
+        modal(
+          "Delete game?",
+          "<p>" +
+            a.date +
+            " (" +
+            a.minutes +
+            " + " +
+            a.inc +
+            ')</p><div class="row"><button id="keepGame">Cancel</button><button id="deleteGame">Delete game</button></div>',
+        );
+        id("keepGame").onclick = () => dlg.close();
+        id("deleteGame").onclick = () => {
+          if (deepJob?.list === a.rows) cancelReview();
+          if (saveList(archives.filter((g) => g !== a))) {
+            dlg.close();
+            toast("Game deleted");
+          }
+        };
+      }
+    },
+    archiveFilter,
+  );
+}
+window.suspendGame = () => {
+  if (
+    id("sweepBody") ||
+    id("waiting") ||
+    id("manualMove") ||
+    id("confirmSync") ||
+    id("confirmUndo")
+  )
+    dlg.close();
+  if (vision.active()) closeFeed();
+  if (running) pause();
+  else render();
+};
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) window.suspendGame();
+});
+window.back = () => {
+  if (dlg.open) dlg.close();
+  else if (tab)
+    switchPage(-1, () => {
+      view = null;
+      show(0);
+    });
+  else return false;
+  return true;
+};
+let trackingMode = localStorage.getItem("trackingMode") || "auto";
+let useSet = localStorage.getItem("useSet") !== "off";
+id("useSet").onchange = (e) => {
+  useSet = e.target.checked;
+  localStorage.setItem("useSet", useSet ? "on" : "off");
+  id("profileState").textContent = profileState();
+};
+let profiles = read("set-v1", []),
+  extras = read("details-v1", []),
+  references = profiles.flat().concat(extras);
+function saveProfiles(next, detail = extras) {
+  try {
+    // Bound storage even with six views and retain compatibility with earlier profiles.
+    localStorage.setItem(
+      "set-v1",
+      JSON.stringify(next, (_, n) =>
+        typeof n === "number" ? Math.round(n * 100000) / 100000 : n,
+      ),
+    );
+    profiles = next;
+    localStorage.setItem("details-v1", JSON.stringify(detail));
+    extras = detail;
+    references = profiles.flat().concat(extras);
+    useSet = true;
+    localStorage.removeItem("useSet");
+    return true;
+  } catch {
+    toast("Storage full");
+    return false;
+  }
+}
+const data = read("current", null);
+if (data?.rows.length) data.paused = true;
+load(data);
+
+id("sweep").onclick = setupSweep({
+  modal,
+  dialog: dlg,
+  watch: vision.watch,
+  save: (next, angles) => checkSet(next, [], angles),
+  labels: standard,
+  icons: { check: icon(Check, 21), x: icon(X, 21), rotate: icon(RotateCw, 21) },
+});
+const icons = [icon(Check), icon(X)];
+function checkSet(views, details, angles) {
+  validateSet({
+    angles,
+    views,
+    details,
+    dialog: dlg,
+    icons,
+    modal,
+    save: (next, detail, useDefault) => {
+      if (!saveProfiles(next, detail)) return false;
+      if (useDefault && (rows.length || game.fen() !== new Chess().fen())) {
+        archive();
+        load();
+        openFeed();
+      }
+      toast(useDefault ? "Default layout selected" : "Samples saved");
+      return true;
+    },
+  });
+}
+id("closeup").onclick = () =>
+  closeup(
+    modal,
+    activeSamples(),
+    (p, label) => {
+      if (
+        saveProfiles(profiles, [...extras.slice(-31), ...learn([p], [label])])
+      ) {
+        dlg.close();
+        toast("Sample saved");
+        autoScan = true;
+      }
+    },
+    icons,
+  );
+id("savedScan").onclick = () => scanPieces(true);
+id("scan").onclick = () => scanPieces();
+async function scanPieces(saved = false) {
+  if (id("scan").disabled) return;
+  const button = id("scan"),
+    original = button.innerHTML;
+  button.disabled = true;
+  button.dataset.busy = "1";
+  button.textContent = "Scanning…";
+  id("status").textContent = "Scanning pieces";
+  try {
+    const scan = await vision.scanPosition(saved);
+    if (scan && !dlg.open) editPosition(scan);
+    else if (vision.active() && !vision.tracking()) toast("Hold steady");
+  } finally {
+    button.disabled = false;
+    id("status").dataset.confirmed = "";
+    cameraControls();
+    delete button.dataset.busy;
+    button.innerHTML = original;
+  }
+}
+function editPosition(scan = null) {
+  if (running) pause();
+  const unsure = new Set();
+  scan?.forEach((p, i) => {
+    if (p.confidence < 0.75) unsure.add(i);
+  });
+  let pieces = scan
+    ? scan.map((p) => p.piece)
+    : game
+        .board()
+        .flat()
+        .map((p) => (p ? p.color + p.type.toUpperCase() : ""));
+  let brush = "wK";
+  const scanAngle = vision.orientation();
+  let reviewing = !!scan;
+  const known = game
+    .board()
+    .flat()
+    .map((p) => (p ? p.color + p.type.toUpperCase() : ""));
+  if (scan && pieces.filter((p, i) => p[0] === known[i][0]).length >= 54) {
+    scan.forEach((p, i) => {
+      const prior = known[i];
+      if (prior && prior[0] === p.piece[0] && p.confidence < 0.67)
+        pieces[i] = prior;
+    });
+  }
+  const reportScan =
+    scan && capture("scan", [...pieces], () => scan.shot, trackingMode, toast);
+  let focus =
+    unsure.values().next().value ?? Math.max(0, pieces.findIndex(Boolean));
+  modal(
+    scan ? (scan.saved ? "Last clear view" : "Review scan") : "Set position",
+    '<div hidden id="cropCheck"></div><div id="setupGrid"></div><div id="brushes"></div><div class="row"><button id="empty">Clear</button><select id="side" aria-label="Side to move"><option value="w">White to move</option><option value="b">Black to move</option></select></div><small id="invalid">Choose a piece, then a square.</small><button class="primary" id="apply">' +
+      (rows.length ? "Save game and apply" : "Apply position") +
+      "</button>",
+  );
+  if (scan) id("invalid").textContent = "Tap amber squares to verify.";
+  if (scan) {
+    const train = document.createElement("button");
+    train.id = "learn";
+    train.className = "wide";
+    train.textContent = "Default layout";
+    id("setupGrid").after(train);
+    train.onclick = () => {
+      modal(
+        "Default layout",
+        diagram(standard) +
+          '<p>All 32 pieces in starting position?</p><button id="confirmLearn" class="primary">Learn & rescan</button><button class="wide" id="backScan">Back</button>',
+      );
+      dlg.scrollTop = 0;
+      id("backScan").onclick = () => editPosition(scan);
+      id("confirmLearn").onclick = () =>
+        checkSet([...profiles.slice(-5), learn(scan, standard)], extras);
+    };
+  }
+  id("side").value = game.turn();
+  function draw() {
+    id("cropCheck").hidden = true;
+    id("brushes").hidden = reviewing;
+    if (reviewing && focus != null) {
+      ask(
+        scan.shot,
+        focus,
+        pieces[focus],
+        "abcdefgh"[focus % 8] + (8 - (focus >> 3)) + "  ",
+        (label) => {
+          pieces[focus] = label;
+          unsure.delete(focus);
+          focus = unsure.values().next().value;
+          draw();
+        },
+        icons,
+      );
+    }
+    id("setupGrid").innerHTML = pieces
+      .map((piece, i) => {
+        const file = "abcdefgh"[i % 8],
+          rank = 8 - (i >> 3);
+        return (
+          '<button aria-label="' +
+          file +
+          rank +
+          '" class="square ' +
+          (reviewing && focus === i ? "checking " : "") +
+          (unsure.has(i) ? "unsure " : "") +
+          (((i % 8) + rank) % 2 ? "dark" : "") +
+          '">' +
+          (i % 8 === 0 ? "<i>" + rank + "</i>" : "") +
+          (rank === 1 ? "<b>" + file + "</b>" : "") +
+          (piece ? '<img src="' + piece + '.png">' : "") +
+          "</button>"
+        );
+      })
+      .join("");
+    if (scan) orient(scanAngle);
+    id("setupGrid")
+      .querySelectorAll("button")
+      .forEach(
+        (b, i) =>
+          (b.onclick = () => {
+            if (reviewing) {
+              focus = i;
+              draw();
+              return;
+            }
+            unsure.delete(i);
+            pieces[i] = pieces[i] === brush ? "" : brush;
+            draw();
+          }),
+      );
+    id("brushes").innerHTML = tools
+      .map(
+        (p) =>
+          '<button aria-label="' +
+          p +
+          '" class="' +
+          (p === brush ? "selected" : "") +
+          '"><img src="' +
+          p +
+          '.png"></button>',
+      )
+      .join("");
+    id("brushes")
+      .querySelectorAll("button")
+      .forEach(
+        (b, i) =>
+          (b.onclick = () => {
+            brush = tools[i];
+            draw();
+          }),
+      );
+  }
+  draw();
+  id("empty").onclick = () => {
+    reviewing = false;
+    id("invalid").textContent = "Select a piece, then tap a square.";
+    unsure.clear();
+    pieces.fill("");
+    draw();
+  };
+  id("apply").onclick = () => {
+    const board = Array.from({ length: 8 }, (_, r) =>
+      pieces
+        .slice(8 * r, 8 * r + 8)
+        .map((p) => (!p ? "1" : p[0] === "w" ? p[1] : p[1].toLowerCase()))
+        .join("")
+        .replace(/1+/g, (m) => String(m.length)),
+    ).join("/");
+    const side = id("side").value;
+    let fen = board + " " + side + " - - 0 1";
+    if (board === new Chess().fen().split(" ")[0])
+      fen = fen.replace(" - - ", " KQkq - ");
+    try {
+      const test = new Chess(fen);
+      const opponent = side === "w" ? "b" : "w";
+      if (
+        test.isAttacked(test.findPiece({ type: "k", color: opponent })[0], side)
+      )
+        throw Error();
+    } catch {
+      id("invalid").textContent = "Check both kings, pawns and side to move.";
+      id("invalid").style.color = "salmon";
+      return;
+    }
+    archive();
+    dlg.close();
+    load({ startFen: fen });
+    reportScan?.(labels(game.board()));
+    if (scan) openFeed();
+    toast("Position saved");
+  };
+}

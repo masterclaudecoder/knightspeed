@@ -1,0 +1,87 @@
+const { chromium } = require("playwright"),
+  assert = require("node:assert");
+(async () => {
+  const browser = await chromium.launch({
+    executablePath: "/usr/bin/chromium",
+    args: ["--no-sandbox"],
+  });
+  try {
+    const p = await browser.newPage({
+      viewport: { width: 360, height: 740 },
+      hasTouch: true,
+    });
+    p.setDefaultTimeout(5000);
+    await p.addInitScript(() => {
+      window.heard = [];
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...args) {
+        heard.push(Math.round(this.buffer.duration * 1000));
+        return start.apply(this, args);
+      };
+    });
+    const heard = () => p.evaluate(() => window.heard);
+    await p.goto("http://127.0.0.1:3123");
+    await p.tap("nav button:nth-child(2)");
+    await p.tap("[data-s=e2]");
+    await p.tap("[data-s=e4]");
+    await p.waitForTimeout(500);
+    await p.tap("#settings");
+    await p.tap("#sounds summary");
+    assert.deepEqual(await heard(), []);
+    const set = async (k, v) =>
+      p.locator("#sound-" + k).evaluate((el, value) => {
+        el.value = value;
+        el.dispatchEvent(new Event("input"));
+      }, v);
+    await set("clock", 55);
+    await set("move", 40);
+    const session = await p.context().newCDPSession(p);
+    const btn = await p.locator("#change").boundingBox();
+    for (const [type, offset] of [
+      ["touchStart", 0],
+      ["touchMove", 60],
+      ["touchMove", 130],
+      ["touchEnd", 0],
+    ])
+      await session.send("Input.dispatchTouchEvent", {
+        type,
+        touchPoints:
+          type === "touchEnd"
+            ? []
+            : [{ x: btn.x + 40, y: btn.y + 15 - offset }],
+      });
+    assert.deepEqual(await heard(), []);
+    await p.tap("#change");
+    await p.tap("#close");
+    await p.tap("#settings");
+    await p.tap("#change");
+    const presses = await heard();
+    assert.equal(presses.length, 2);
+    assert(presses.every((t) => t <= 55));
+    assert.notEqual(presses[0], presses[1]);
+    await p.tap("#close");
+    await p.tap("[data-s=e7]");
+    await p.tap("[data-s=e5]");
+    await p.waitForFunction(() => heard.length === 4);
+    assert.deepEqual((await heard()).slice(2), [48, 52]);
+    await p.tap("#settings");
+    await p.tap("#sounds summary");
+    await set("tile", 0);
+    await p.tap("#change");
+    assert.equal((await heard()).length, 4);
+    await p.reload();
+    await p.tap("#settings");
+    await p.tap("#sounds summary");
+    assert.deepEqual(
+      await p
+        .locator("#sounds input")
+        .evaluateAll((inputs) => inputs.map((i) => Number(i.value))),
+      [0, 55, 40],
+    );
+    console.log(
+      "Quiet scroll, distinct CTA clicks, optional clock and grade cues, volume persistence passed",
+    );
+  } finally {
+    await browser.close();
+  }
+})();
