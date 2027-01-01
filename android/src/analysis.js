@@ -199,14 +199,7 @@ export function idea(m) {
     }
     return joint;
   }
-  if (major.length)
-    return (
-      "The " +
-      pieceName(m.piece) +
-      " now attacks the " +
-      describe(major[0]) +
-      "."
-    );
+  if (major.length) return "Attacks the " + describe(major[0]) + ".";
   const prev = new Chess(m.before);
   const defended = b
     .board()
@@ -411,60 +404,88 @@ const moveLabel = (m) => notation(moveText(m, true));
 // Only generated chess descriptions enter this formatter. The underline
 // draws attention to a square without repeating its name on the diagram.
 const emphasis = (text) => text.replace(/\b[a-h][1-8]\b/g, "<u>$&</u>");
-function tips(m, a, icon, alternative = false) {
-  const item = (kind, img, text, lead) =>
-    '<div class="tip ' +
-    kind +
-    '">' +
-    icon(img, 18) +
-    "<span>" +
-    (lead ? "<b>" + lead + ".</b> " : "") +
-    emphasis(text) +
-    "</span></div>";
-  if (!a && !alternative) return item("neutral", MoveRight, explain(m));
-  if (m.san.endsWith("#")) return item("positive", Trophy, idea(m));
+function tips(m, a, icon, alternative = false, details = false) {
+  // A reply starts after the played move. An improvement replaces it.
+  // Keep both the side and the distinction explicit in each suggestion.
+  const item = (kind, glyph, label, text, move, line = "played") => {
+    const tag = details && line === "played" ? "div" : "button";
+    return (
+      "<" +
+      tag +
+      ' class="tip ' +
+      kind +
+      '" data-line="' +
+      line +
+      '">' +
+      icon(glyph, 17) +
+      '<span class="tipCopy"><span class="tipLead"><b>' +
+      label +
+      "</b>" +
+      (move ? moveLabel(move) : "") +
+      "</span>" +
+      (text ? '<span class="tipText">' + emphasis(text) + "</span>" : "") +
+      "</span></" +
+      tag +
+      ">"
+    );
+  };
+  if (m.san.endsWith("#"))
+    return item("positive", Trophy, names[m.color] + " wins", idea(m));
   const best =
-    !alternative && a.best && a.best !== m.san
+    !alternative && a?.best && a.best !== m.san
       ? new Chess(m.before).move(a.best)
       : null;
+  const reply =
+    !alternative && a
+      ? follow(m.after, [a.replyLine?.[0] || a.reply])[0]
+      : null;
+  const response = (warning) =>
+    item(
+      warning ? "warning" : "neutral",
+      warning ? AlertTriangle : MoveRight,
+      names[reply.color] +
+        (reply.san.endsWith("#") ? " can mate" : " can reply"),
+      (idea(reply) || explain(reply))
+        .replace(". There is no immediate recapture.", ".")
+        .replace(" but a recapture is possible.", ". Recapture possible."),
+      reply,
+      "reply",
+    );
   if (best && a.loss >= 35) {
-    const reply = follow(m.after, a.replyLine || [a.reply])[0];
-    const lead = reply ? moveText(reply) : "";
-    const threat = reply
-      ? reply.san.endsWith("#")
-        ? "Checkmate."
-        : idea(reply) || "Stockfish’s top reply."
-      : "";
+    const gain =
+      Math.abs(a.before ?? 0) < 10000 &&
+      Math.abs(a.eval) < 10000 &&
+      a.loss < 1500
+        ? "Worth " +
+          a.loss / 100 +
+          (a.loss === 100 ? " pawn more." : " pawns more.")
+        : "";
     return (
-      (threat
-        ? item(
-            a.loss >= 75 ? "warning" : "neutral",
-            a.loss >= 75 ? AlertTriangle : MoveRight,
-            threat,
-            lead,
-          )
-        : "") +
+      (reply ? response(a.loss >= 75) : "") +
       item(
         "positive",
         Lightbulb,
-        idea(best) || "Stockfish’s preferred continuation.",
-        moveText(best),
+        best.san.endsWith("#")
+          ? names[m.color] + " had mate"
+          : "Better for " + names[m.color],
+        idea(best) || gain || explain(best),
+        best,
+        "better",
       )
     );
   }
-  const reason = idea(m);
-  if (reason)
-    return item("positive", alternative ? Lightbulb : CheckCheck, reason);
-  if (!alternative && a.reply) {
-    const reply = follow(m.after, [a.reply])[0];
-    if (reply)
-      return item(
-        "neutral",
-        MoveRight,
-        names[reply.color] + " can play " + moveText(reply) + ".",
-      );
-  }
-  return item("neutral", MoveRight, explain(m));
+  const why = idea(m);
+  if (!why && reply) return response(false);
+  return item(
+    why ? "positive" : "neutral",
+    alternative ? Lightbulb : why ? CheckCheck : MoveRight,
+    alternative
+      ? "Why this move"
+      : why
+        ? "What this does"
+        : names[m.color] + " played",
+    why || explain(m),
+  );
 }
 function draw(host, m, best = false, threats = false, primary = false) {
   const next = new Chess(m.after);
@@ -523,7 +544,15 @@ function verdict(row, mark) {
         "</small>";
 }
 let attacks = localStorage.getItem("threats") === "on";
-export function inspectMove(list, fen, index, modal, icon, mark) {
+export function inspectMove(
+  list,
+  fen,
+  index,
+  modal,
+  icon,
+  mark,
+  line = "played",
+) {
   const t = timeline(list, fen);
   if (!t.moves[index]) return;
   // Never replace these controls while an engine task is finishing or the
@@ -538,10 +567,10 @@ export function inspectMove(list, fen, index, modal, icon, mark) {
       pager("inspectStep", icon, "prev", "next") +
       "</div>",
   );
-  let better = false,
-    offset = 0,
+  let better = line === "better",
+    offset = line === "reply" ? 1 : 0,
     info = false;
-  function paint(direction = 0) {
+  function paint() {
     const m = t.moves[index],
       r = list[index],
       a = r.a;
@@ -551,11 +580,20 @@ export function inspectMove(list, fen, index, modal, icon, mark) {
     const root = better ? best : m;
     const moves = better
       ? [root, ...follow(root.after, a.bestLine?.slice(1))]
-      : [root, ...follow(root.after, a?.replyLine || [a?.reply])];
+      : [
+          root,
+          ...follow(
+            root.after,
+            a?.replyLine?.length ? a.replyLine : [a?.reply],
+          ),
+        ];
     if (!moves[offset]) offset = 0;
     const selected = moves[offset];
     at("pieceTitle").innerHTML =
-      moveIcon(r) + names[r.color] + " " + pieceName(m.piece);
+      moveIcon(selected) +
+      names[selected.color] +
+      " " +
+      pieceName(selected.piece);
     at("played").innerHTML = "Played " + moveLabel(m);
     at("better").hidden = !best;
     at("better").innerHTML = best ? "Best " + moveLabel(best) : "";
@@ -593,11 +631,22 @@ export function inspectMove(list, fen, index, modal, icon, mark) {
     if (active)
       variation.scrollLeft =
         active.offsetLeft + (active.offsetWidth - variation.clientWidth) / 2;
-    at("verdict").innerHTML = verdict(r, mark);
+    const hypothetical = better || offset > 0;
+    at("verdict").innerHTML = hypothetical
+      ? icon(better ? Lightbulb : MoveRight, 18) +
+        (better && !offset
+          ? "Better for " + names[m.color]
+          : offset === 1
+            ? "Possible reply"
+            : "Possible continuation")
+      : verdict(r, mark);
     const note = document.querySelector(".inspect .advice");
-    note.innerHTML = tips(selected, a, icon, better || offset > 0);
-    at("engineInfo").hidden = !a;
-    if (!a) info = false;
+    note.innerHTML = tips(selected, a, icon, hypothetical, true);
+    note
+      .querySelectorAll("button[data-line]")
+      .forEach((b) => (b.onclick = () => selectLine(b.dataset.line)));
+    at("engineInfo").hidden = !a || hypothetical;
+    if (!a || hypothetical) info = false;
     at("engineInfo").setAttribute("aria-pressed", info);
     note.hidden = info;
     at("engineStats").hidden = !info;
@@ -614,13 +663,11 @@ export function inspectMove(list, fen, index, modal, icon, mark) {
           : "Earlier analysis") +
         "</small>";
     setPager(at("inspectStep"), index, list.length, (i) => {
-      const direction = Math.sign(i - index);
       index = i;
       better = false;
       offset = 0;
-      paint(direction);
+      paint();
     });
-    if (direction) enter(at("positionView"), direction, 9);
     if (t.index !== index) {
       t.index = index;
       t.page = null;
@@ -631,19 +678,18 @@ export function inspectMove(list, fen, index, modal, icon, mark) {
   at("variation").onclick = (e) => {
     const b = e.target.closest("button");
     if (!b) return;
-    const to = Number(b.dataset.follow),
-      direction = Math.sign(to - offset);
-    offset = to;
+    offset = Number(b.dataset.follow);
     info = false;
-    paint(direction);
+    paint();
   };
+  function selectLine(line) {
+    better = line === "better";
+    offset = line === "reply" ? 1 : 0;
+    info = false;
+    paint();
+  }
   for (const key of ["played", "better"])
-    at(key).onclick = () => {
-      better = key === "better";
-      offset = 0;
-      info = false;
-      paint(better ? 1 : -1);
-    };
+    at(key).onclick = () => selectLine(key);
   at("attacks").onclick = () => {
     attacks = !attacks;
     localStorage.setItem("threats", attacks ? "on" : "off");
@@ -798,7 +844,7 @@ function displayPage(root, t, list, mark, inspect) {
     enter(area, Math.sign(next - page), 9);
   });
 }
-function displayBoard(root, t, list, mark, icon, inspect, direction = 0) {
+function displayBoard(root, t, list, mark, icon, inspect) {
   const row = list[t.index],
     m = t.moves[t.index];
   const host = at("reviewBoard");
@@ -806,7 +852,6 @@ function displayBoard(root, t, list, mark, icon, inspect, direction = 0) {
   if (el.position !== m) {
     draw(el, m, false, false, true);
     el.position = m;
-    if (direction) enter(el, direction, 10);
   }
   const button = at("detailsMove");
   button.innerHTML =
@@ -815,12 +860,15 @@ function displayBoard(root, t, list, mark, icon, inspect, direction = 0) {
     verdict(row, mark) +
     icon(ChevronRight, 18);
   at("lesson").innerHTML = tips(m, row.a, icon);
-  el.onclick = button.onclick = at("lesson").onclick = () => inspect(t.index);
+  el.onclick = button.onclick = () => inspect(t.index);
+  at("lesson").onclick = (event) => {
+    const target = event.target.closest("[data-line]");
+    if (target) inspect(t.index, target.dataset.line);
+  };
   setPager(at("reviewStep"), t.index, list.length, (i) => {
-    const d = Math.sign(i - t.index);
     t.index = i;
     t.page = null;
-    displayBoard(root, t, list, mark, icon, inspect, d);
+    displayBoard(root, t, list, mark, icon, inspect);
   });
 }
 let resize;
@@ -836,11 +884,13 @@ export function boardReview({
   count,
   legend,
   chooseGrade,
+  returnCurrent,
   practice,
 }) {
   const root = at("review"),
     t = timeline(list, fen);
-  const inspect = (i) => inspectMove(list, fen, i, modal, icon, mark);
+  const inspect = (i, line) =>
+    inspectMove(list, fen, i, modal, icon, mark, line);
   if (root.timeline !== t || !root.querySelector("#reviewBoard")) {
     resize?.disconnect();
     root.timeline = t;
@@ -858,7 +908,7 @@ export function boardReview({
         )
         .join("") +
       "</div>" +
-      '<div class="reviewPanels"><div id="reviewBoard" data-panel="board"><div class="reviewDiagram"></div><div id="summaryMove"><button id="detailsMove"></button><button id="lesson"></button></div>' +
+      '<div class="reviewPanels"><div id="reviewBoard" data-panel="board"><div class="reviewDiagram"></div><div id="summaryMove"><button id="detailsMove"></button><div id="lesson"></div></div>' +
       pager("reviewStep", icon, "reviewPrev", "reviewNext") +
       "</div>" +
       '<div id="reviewMoves" data-panel="moves"><div id="moves"><small></small><small>White</small><small>Black</small></div><div id="pageRows"></div>' +
@@ -871,7 +921,16 @@ export function boardReview({
     });
     resize.observe(at("pageRows"));
   }
-  root.querySelector(".reviewHeader h2").textContent = title;
+  const heading = root.querySelector(".reviewHeader h2");
+  if (returnCurrent) {
+    if (!at("returnCurrent"))
+      heading.innerHTML =
+        '<button id="returnCurrent" aria-label="Back to current game">' +
+        icon(ChevronLeft, 18) +
+        "<span></span></button>";
+    at("returnCurrent").querySelector("span").textContent = title;
+    at("returnCurrent").onclick = returnCurrent;
+  } else heading.textContent = title;
   const practiceBtn = at("practiceGame");
   practiceBtn.hidden = !practice;
   practiceBtn.innerHTML = icon(GraduationCap, 20) + "<span>Practice</span>";

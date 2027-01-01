@@ -99,12 +99,89 @@ const assert = require("node:assert/strict"),
     const before = await page.evaluate(() => localStorage.current);
     await click("nav button:nth-child(5)");
     await shot("learn");
+    // Position and size of the board depend on the viewport only. Compare
+    // real screens, including content changes as the student asks for help.
+    const boardAtSize = new Map();
+    async function checkStudy(name) {
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+        await Promise.allSettled(
+          document
+            .querySelector("#learn")
+            .getAnimations()
+            .map((a) => a.finished),
+        );
+      });
+      for (const [width, height] of [
+        [320, 615],
+        [344, 746],
+        [590, 760],
+        [720, 728],
+        [720, 412],
+        [600, 900],
+        [393, 852],
+      ]) {
+        await page.setViewportSize({ width, height });
+        const label = name + " at " + width + "x" + height;
+        const view = await page.evaluate(() => {
+          const host = document.querySelector("#learn");
+          const rect = (s) => host.querySelector(s).getBoundingClientRect();
+          const root = host.getBoundingClientRect(),
+            board = rect(".lessonGrid"),
+            top = rect(".studyTurn"),
+            info = rect(".studyInfo");
+          const text = host.querySelector(".studyRead");
+          return {
+            box: [
+              board.left - root.left,
+              board.top - root.top,
+              board.width,
+              board.height,
+            ],
+            fit:
+              host.scrollWidth <= host.clientWidth + 1 &&
+              host.scrollHeight <= host.clientHeight + 1 &&
+              info.bottom <= root.bottom + 1,
+            wrapped:
+              text.scrollWidth <= text.clientWidth + 1 &&
+              text.scrollHeight <= text.clientHeight + 1,
+            aligned:
+              Math.abs(Math.min(top.top, board.top) - root.top - 50) < 2 &&
+              (board.bottom <= info.top || board.right <= info.left),
+          };
+        });
+        assert(
+          view.fit && view.wrapped && view.aligned,
+          label + JSON.stringify(view),
+        );
+        const key = width + "x" + height;
+        if (!boardAtSize.has(key)) boardAtSize.set(key, view.box);
+        assert.deepEqual(view.box, boardAtSize.get(key), label);
+      }
+    }
+    await click("[data-chapter='0']");
+    await click("[data-lesson=pawns]");
+    await checkStudy("Course");
+    await click(".hint");
+    assert.match(await page.innerText(".reaction"), /pawn on e2/);
+    await checkStudy("Course hint");
+    await click(".courseBack");
+    await click(".courseBack");
+    await click("[data-openings]");
+    await click("[data-family=italian]");
+    await checkStudy("Explore");
+    await click("[data-train]");
+    await checkStudy("Drill");
+    await click("[data-exit-book]");
+    await click("[data-exit-book]");
+
     assert.equal(await page.innerText("[data-personal] strong"), "1");
     await click("[data-personal]");
     await page.waitForSelector("[data-start]");
     await shot("mine");
     await click("[data-start]");
     await shot("before");
+    await checkStudy("Personal");
     const box = () => page.locator(".repSpace .lessonGrid").boundingBox();
     const beforeBox = await box();
     assert.equal(await page.locator(".repDetail.historical").count(), 0);
@@ -129,6 +206,7 @@ const assert = require("node:assert/strict"),
     await tap("d8");
     await tap("h4");
     await shot("after");
+    await checkStudy("Answer");
     assert.deepEqual(await box(), beforeBox);
     assert.match(await page.innerText(".repDetail.historical"), /1656/);
     assert.match(await page.innerText(".repTalk"), /g3 and f2/);

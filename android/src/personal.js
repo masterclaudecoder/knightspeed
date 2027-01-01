@@ -461,7 +461,7 @@ export function personal(host, icon, exit, ctx) {
     mount(
       "drill",
       nav(p.topic, '<span class="repCount">' + date + "</span>") +
-        '<section class="repSpace"><div class="repOrigin"></div><div class="lessonSpace"><div class="lessonGrid" role="group" aria-label="Practice position"></div></div><div class="repInfo"><div class="repCue" role="status" aria-live="polite"></div><div class="repTools"></div></div></section>',
+        '<section class="repSpace studyLayout"><div class="repOrigin studyTurn"></div><div class="lessonSpace"><div class="lessonGrid" role="group" aria-label="Practice position"></div></div><div class="repInfo studyInfo"><div class="repCue" role="status" aria-live="polite"></div><div class="repTools"></div></div></section>',
     );
     const run = token,
       grid = find(".lessonGrid"),
@@ -478,7 +478,8 @@ export function personal(host, icon, exit, ctx) {
       const id = [title, body, aside, tone].join("|");
       if (id === lastMessage) return;
       lastMessage = id;
-      cue.className = "repCue " + tone;
+      cue.className = "repCue studyRead " + tone;
+      cue.scrollTop = 0;
       cue.innerHTML =
         '<div class="repTalk"><span class="repPortrait" aria-hidden="true">' +
         logo +
@@ -746,10 +747,12 @@ export function personal(host, icon, exit, ctx) {
             : promo
               ? "Promote your pawn"
               : hint
-                ? "Hint " + hint
+                ? hint === 1
+                  ? "Find the piece"
+                  : "Find the square"
                 : p.best.san.endsWith("#")
                   ? "Mate in one"
-                  : "Your challenge";
+                  : "Find a better move";
         const body =
           error ||
           (pending
@@ -765,16 +768,16 @@ export function personal(host, icon, exit, ctx) {
                     p.best.from +
                     "."
                   : p.best.san.endsWith("#")
-                    ? "Which check leaves " +
+                    ? "Give check without letting " +
                       side(c === "w" ? "b" : "w") +
-                      " without a legal reply?"
+                      " escape, capture or block."
                     : p.prompt);
         const detail = priorPiece
           ? ribbon(
               picture(priorPiece),
               "<b>" +
                 side(priorPiece.color) +
-                " just played</b> " +
+                " played</b> " +
                 readable(moveText(p.previous)),
               "previous",
             )
@@ -787,7 +790,7 @@ export function personal(host, icon, exit, ctx) {
             : button(
                 "hint",
                 Lightbulb,
-                hint ? "Next hint" : "Hint",
+                hint ? "Show move" : "Get a hint",
                 "primary",
               ));
         tools
@@ -845,7 +848,16 @@ export function personal(host, icon, exit, ctx) {
       }
       const m = choices.find((m) => m.promotion === promotion);
       if (!m) {
-        error = "That move is illegal.";
+        picked = from;
+        error = board.inCheck()
+          ? "Get your king out of check first."
+          : !board.moves({ square: from }).length
+            ? "That piece has no legal move. Choose another piece."
+            : "The " +
+              names[board.get(from).type] +
+              " can’t move to " +
+              to +
+              ". Choose a marked square.";
         paint();
         return;
       }
@@ -853,7 +865,9 @@ export function personal(host, icon, exit, ctx) {
       if (m.lan === p.played.lan)
         error = p.reply
           ? "Your game move allows " + moveText(p.reply) + "."
-          : "That was your game move. Try another idea.";
+          : p.best.san.endsWith("#")
+            ? "Your game move leaves a reply. Look for checkmate."
+            : "That was your game move. Try another idea.";
       else {
         pending = true;
         paint();
@@ -872,7 +886,7 @@ export function personal(host, icon, exit, ctx) {
           return finish(m);
         const counter = legal(m.after, trial?.best);
         error = counter
-          ? "Watch for " + moveText(counter) + ". Try again."
+          ? side(counter.color) + " can reply with " + moveText(counter) + "."
           : "Try another move or use a hint.";
       }
       help = true;

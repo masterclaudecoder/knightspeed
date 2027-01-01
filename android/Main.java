@@ -84,7 +84,7 @@ public class Main extends Activity implements SensorEventListener {
    });
   }
   @JavascriptInterface public void post(int id,String action,String data){
-   if(data==null||data.length()>100000||action==null||!action.matches("pair|guest|native-login|native-register|privacy|report|game|unlink"))return;
+   if(data==null||data.length()>("report".equals(action)?430000:100000)||action==null||!action.matches("pair|guest|native-login|native-register|privacy|report|game|unlink"))return;
    network.execute(()->{
     final boolean auth=action.startsWith("native-"), pair=auth||"pair".equals(action), open=pair||action.equals("guest");
     String message="Connection failed";

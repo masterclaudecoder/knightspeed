@@ -1534,3 +1534,327 @@ dialog:has(#login) #register {
     background: transparent;
   }
 }
+[hidden] {
+  display: none !important;
+}
+body .top,
+body[data-page] header .top {
+  flex-wrap: nowrap;
+  gap: 22px;
+  min-height: 74px;
+  padding: 0 4%;
+}
+body .top .brand {
+  margin-right: auto;
+}
+#dashboard {
+  display: flex;
+  align-items: center;
+  font-weight: 800;
+  gap: 8px;
+  min-height: 44px;
+}
+#dashboard:hover,
+#menu a:hover {
+  color: var(--accent);
+}
+body .top .actions {
+  position: relative;
+  margin: 0;
+  gap: 10px;
+}
+body[data-page] .top #account,
+#menuToggle {
+  border: 0;
+  min-height: 44px;
+  background: #302f2a;
+  font-weight: 800;
+  gap: 8px;
+  padding: 0 14px;
+}
+#menuToggle {
+  width: 44px;
+  padding: 0;
+  background: transparent;
+}
+#menu {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 6px);
+  right: 0;
+  width: 228px;
+  background: #302f2a;
+  padding: 8px;
+  border-radius: 16px;
+  box-shadow: 0 16px 38px #0006;
+}
+#menu a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 46px;
+  padding: 0 12px;
+  border-radius: 9px;
+}
+#menu a:hover {
+  background: #393932;
+}
+body[data-page] #nav {
+  display: flex;
+  width: var(--measure);
+  margin: auto;
+  justify-content: center;
+  gap: clamp(16px, 5vw, 62px);
+}
+body[data-page] #nav a {
+  min-height: 52px;
+  white-space: nowrap;
+  flex-direction: row;
+  align-items: center;
+  font-size: 1rem;
+}
+body[data-page] #nav svg {
+  display: block;
+}
+#tryHint {
+  border: 0;
+  background: #292b23;
+}
+#tour {
+  width: min(88%, 1060px);
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: 1.04fr 1fr;
+  align-items: center;
+  gap: 7%;
+  padding: clamp(54px, 7vw, 120px) 0;
+}
+#tourTitle {
+  display: block;
+  font-size: clamp(2rem, 4vw, 3.8rem);
+  letter-spacing: -0.05em;
+  line-height: 1.05;
+  font-weight: 950;
+  margin: 0 0 36px;
+}
+#tourSteps {
+  display: grid;
+}
+#tourSteps button {
+  padding: 21px 0;
+  display: grid;
+  grid-template-columns: 30px 1fr;
+  justify-items: start;
+  gap: 7px 12px;
+  background: none;
+  border-radius: 0;
+  text-align: left;
+  color: var(--muted);
+  border-top: 1px solid var(--line);
+  font-size: clamp(1.05rem, 2vw, 1.35rem);
+}
+#tourSteps small {
+  display: none;
+  grid-column: 2;
+  font-size: 1rem;
+  max-width: 38ch;
+  color: var(--text);
+  font-weight: 620;
+  line-height: 1.5;
+}
+#tourSteps [aria-pressed="true"] small {
+  display: block;
+}
+#tourSteps [aria-pressed="true"] {
+  color: var(--accent);
+}
+.showroom {
+  margin: auto;
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  display: grid;
+  place-items: center;
+}
+.showroom:before {
+  content: "";
+  position: absolute;
+  inset: 7% 0;
+  z-index: -1;
+  background: conic-gradient(
+      #4c5939 25%,
+      #3f492f 0 50%,
+      #4c5939 0 75%,
+      #3f492f 0
+    )
+    50% 50% / 25% 25%;
+  border-radius: 24px;
+  transform: rotate(5deg);
+}
+#product {
+  width: min(74%, 301px);
+  height: auto;
+  display: block;
+  border-radius: 24px;
+  box-shadow:
+    0 0 0 7px #12120f,
+    0 30px 48px #10110e80;
+}
+.clip {
+  width: min(100%, 520px);
+  margin: 15px auto 22px;
+  display: grid;
+  gap: 10px;
+}
+.clip canvas {
+  width: 100%;
+  height: auto;
+  margin: auto;
+}
+.clip canvas[width="192"] {
+  max-width: 270px;
+}
+.clip > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.clip input {
+  min-width: 0;
+  flex: 1;
+  accent-color: var(--accent);
+}
+.clip output {
+  min-width: 56px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 850px) {
+  body[data-page] header .top {
+    gap: 12px;
+    min-height: 64px;
+  }
+  body[data-page] .top #account span,
+  #download span {
+    display: none;
+  }
+  body[data-page] .top #account,
+  #download {
+    width: 44px;
+    min-width: 44px;
+    padding: 0;
+  }
+  .intro h1 {
+    font-size: clamp(2.4rem, 6.1vw, 4.4rem);
+  }
+}
+@media (max-width: 700px) {
+  body[data-page] #nav a {
+    font-size: 0.92rem;
+    min-height: 48px;
+  }
+  body[data-page] #nav svg,
+  body[data-page] .top #download {
+    display: none;
+  }
+  body[data-page] header .top {
+    gap: 5px;
+  }
+  .top .brand {
+    font-size: 1.2rem;
+  }
+  .top .brand svg {
+    width: 30px;
+  }
+  body .top .actions {
+    gap: 2px;
+  }
+  #dashboard {
+    font-size: 0.87rem;
+    margin-left: auto;
+    padding: 0 6px;
+  }
+  #dashboard svg {
+    display: none;
+  }
+  .intro h1 {
+    font-size: clamp(2rem, 10vw, 4.3rem);
+  }
+  #tour {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+  .showroom {
+    max-width: 340px;
+  }
+  #tourTitle {
+    margin-bottom: 20px;
+    font-size: clamp(2rem, 8vw, 3.3rem);
+  }
+  #tourSteps button {
+    padding: 14px 0;
+  }
+  #tourSteps small {
+    font-size: 0.94rem;
+  }
+}
+@media (max-width: 380px) {
+  #dashboard span {
+    display: none;
+  }
+  #dashboard svg {
+    display: block;
+  }
+  #dashboard {
+    justify-content: center;
+    width: 42px;
+  }
+  body[data-page] #nav a {
+    font-size: 0.84rem;
+  }
+  body[data-page] #nav {
+    gap: 13px;
+    width: 96%;
+  }
+}
+.top {
+  width: 100%;
+  max-width: 1304px;
+}
+body[data-page] #account svg {
+  display: block;
+}
+#tour > *,
+#tourSteps,
+#tourSteps button,
+#tourSteps small {
+  min-width: 0;
+  white-space: normal;
+}
+#tourSteps button {
+  grid-template-columns: 30px minmax(0, 1fr);
+}
+#tourSteps button > span,
+#tourSteps small {
+  white-space: normal;
+}
+@media (max-width: 700px) {
+  #tour {
+    grid-template-columns: minmax(0, 1fr);
+    overflow: clip;
+    overflow-clip-margin: 18px;
+    padding-bottom: 60px;
+  }
+  .showroom {
+    max-width: 90%;
+  }
+  .intro .install {
+    white-space: normal;
+    padding-inline: 8px;
+    gap: 8px;
+  }
+}
+@media (max-width: 350px) {
+  .intro .install {
+    font-size: 0.96rem;
+  }
+}

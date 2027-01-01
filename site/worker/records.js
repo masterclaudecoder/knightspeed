@@ -38,7 +38,7 @@ export async function purge(e) {
     await e.BUCKET.delete(rows.map((x) => x.image));
     await query(
       e,
-      "UPDATE corrections SET image=NULL,expires=NULL WHERE expires<=? AND id IN (SELECT value FROM json_each(?))",
+      "UPDATE corrections SET image=NULL,expires=NULL,media=NULL WHERE expires<=? AND id IN (SELECT value FROM json_each(?))",
       Date.now(),
       JSON.stringify(rows.map((r) => r.id)),
     ).run();
@@ -49,7 +49,7 @@ export async function eraseImage(e, row) {
   if (row.image) await e.BUCKET.delete(row.image);
   await query(
     e,
-    "UPDATE corrections SET image=NULL,expires=NULL,reviewed=? WHERE id=?",
+    "UPDATE corrections SET image=NULL,expires=NULL,media=NULL,reviewed=? WHERE id=?",
     Date.now(),
     row.id,
   ).run();
@@ -60,16 +60,35 @@ export async function saveCorrection(e, device, data) {
     403,
     "Enable correction sharing first",
   );
-  const { kind, mode, version } = data;
+  const { kind, mode, version, reason = null } = data;
   requireThat(
-    ["scan", "undo", "missed", "manual"].includes(kind) &&
+    reason === null ||
+      [
+        "Move missed",
+        "Wrong piece",
+        "Wrong squares",
+        "Extra move",
+        "Moves out of order",
+        "Camera shifted",
+        "Hand in view",
+        "Poor lighting",
+        "Intentional takeback",
+        "Other",
+      ].includes(reason),
+  );
+  requireThat(
+    ["scan", "undo", "missed", "manual", "compare"].includes(kind) &&
       ["auto", "steady", "review", "full"].includes(mode) &&
       typeof version === "string" &&
       /^\d{1,3}\.\d{1,3}(?:\.\d{1,3})?$/.test(version),
   );
   const before = squares(data.before),
     after = squares(data.after);
-  requireThat(before !== after, 400, "No correction");
+  requireThat(
+    kind === "compare" ? before === after && !!reason : before !== after,
+    400,
+    "No correction",
+  );
   const owner = device.owner,
     now = Date.now(),
     id = uid(),
@@ -89,7 +108,7 @@ export async function saveCorrection(e, device, data) {
     requireThat(!photo && !data.photoConsent, 403);
     await query(
       e,
-      "INSERT INTO corrections (id,owner,created,kind,mode,version,prior,corrected,image,expires) VALUES(?,?,?,?,?,?,?,?,NULL,NULL)",
+      "INSERT INTO corrections (id,owner,created,kind,mode,version,prior,corrected,image,expires,reason) VALUES(?,?,?,?,?,?,?,?,NULL,NULL,?)",
       id,
       owner,
       now,
@@ -98,25 +117,35 @@ export async function saveCorrection(e, device, data) {
       version,
       before,
       after,
+      reason,
     ).run();
     return { ok: true };
   }
+  const media = data.media ?? null;
+  requireThat(
+    media === null || (["board", "ui", "both"].includes(media) && !!photo),
+  );
+  const board = media === "both" || media === "board",
+    ui = media === "both" || media === "ui";
   let image = null;
   if (photo) {
     requireThat(
-      device.photos === 1 && data.photoConsent === true,
+      media
+        ? (!board || (device.boardClip === 1 && data.boardConsent === true)) &&
+            (!ui || (device.uiClip === 1 && data.uiConsent === true))
+        : device.photos === 1 && data.photoConsent === true,
       403,
-      "Photo sharing is off",
+      "Media sharing is off",
     );
     requireThat(
       typeof photo === "string" &&
-        photo.length < 89000 &&
+        photo.length < (media ? 415000 : 89000) &&
         /^\/9j\/[A-Za-z0-9+/]+=*$/.test(photo),
     );
     const raw = Uint8Array.from(atob(photo), (ch) => ch.charCodeAt(0));
     requireThat(
       raw.length >= 100 &&
-        raw.length <= 65536 &&
+        raw.length <= (media ? 312000 : 65536) &&
         raw.at(-2) === 255 &&
         raw.at(-1) === 217,
     );
@@ -126,7 +155,7 @@ export async function saveCorrection(e, device, data) {
   try {
     const saved = await query(
       e,
-      "INSERT INTO corrections (id,owner,created,kind,mode,version,prior,corrected,image,expires) SELECT ?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM devices WHERE credential=? AND reports=1 AND photos>=?)",
+      "INSERT INTO corrections (id,owner,created,kind,mode,version,prior,corrected,image,expires,reason,media) SELECT ?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM devices WHERE credential=? AND reports=1 AND photos>=? AND boardClip>=? AND uiClip>=?)",
       id,
       owner,
       now,
@@ -137,8 +166,12 @@ export async function saveCorrection(e, device, data) {
       after,
       image,
       image ? now + week : null,
+      reason,
+      media,
       device.credential,
-      image ? 1 : 0,
+      image && !media ? 1 : 0,
+      +board,
+      +ui,
     ).run();
     requireThat(saved.meta.changes === 1, 403, "Sharing changed");
   } catch (err) {
@@ -205,7 +238,7 @@ export async function pair(e, code) {
   const key = uid() + uid();
   const row = await query(
     e,
-    "UPDATE devices SET pairing=NULL,until_ms=NULL,credential=?,paired=?,reports=0,photos=0 WHERE pairing=? AND until_ms>? RETURNING owner",
+    "UPDATE devices SET pairing=NULL,until_ms=NULL,credential=?,paired=?,reports=0,photos=0,boardClip=0,uiClip=0 WHERE pairing=? AND until_ms>? RETURNING owner",
     await hash(key),
     Date.now(),
     await hash(code),

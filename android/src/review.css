@@ -1,7 +1,7 @@
 /* One screen, four views. A bounded diagram shrinks before the controls. */
 #review:not([hidden]) {
   display: grid;
-  grid-template-rows: auto auto minmax(0, 1fr);
+  grid-template-rows: 44px 48px minmax(0, 1fr);
   height: 100%;
   padding: 5px 0 0;
   gap: 10px;
@@ -18,7 +18,21 @@
   white-space: nowrap;
   display: block;
 }
+#returnCurrent {
+  background: none;
+  color: #f4f2e7;
+  padding: 0;
+  max-width: 100%;
+  gap: 2px;
+  font-size: var(--body);
+}
+#returnCurrent span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
 #deepReview {
+  white-space: nowrap;
   background: #37452b;
   color: #c5e99a;
   flex-shrink: 0;
@@ -75,7 +89,8 @@
   grid-template-columns: 100%;
 }
 #reviewBoard {
-  grid-template-rows: minmax(0, 1fr) auto 48px;
+  /* Keep the board anchored for all moves, independent of tip count. */
+  grid-template-rows: minmax(0, 1fr) clamp(130px, 27cqh, 162px) 48px;
   align-items: stretch;
 }
 #reviewBoard .reviewDiagram,
@@ -110,6 +125,13 @@
 #positionView .square :is(i, b) {
   font-size: clamp(8px, 3cqh, 13px);
 }
+#summaryMove {
+  display: grid;
+  grid-template-rows: 44px minmax(0, 1fr);
+  grid-template-columns: 100%;
+  align-content: center;
+  container-type: size;
+}
 #summaryMove,
 .inspect .reviewContent {
   background: #302f2b;
@@ -127,11 +149,17 @@
 }
 #detailsMove {
   justify-content: flex-start;
-  min-height: 45px;
+  min-height: 0;
 }
 #detailsMove .notation {
   margin-right: auto;
   text-align: left;
+  font-size: var(--body);
+  line-height: 1.18;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
 }
 #detailsMove strong,
 #detailsMove small {
@@ -148,17 +176,22 @@
 #lesson,
 .inspect .advice {
   display: grid;
+  grid-auto-rows: minmax(0, 1fr);
+  grid-template-columns: 100%;
   align-content: center;
   justify-items: stretch;
-  gap: 7px;
+  gap: 4px;
   justify-content: stretch;
   line-height: 1.28;
   text-align: left;
 }
 #lesson {
+  grid-column: 1;
+  grid-row: 2;
   border-top: 1px solid #ffffff0f;
-  min-height: 62px;
-  padding: 10px 13px;
+  min-height: 0;
+  gap: 2px;
+  padding: 3px 12px 6px;
 }
 .tip {
   display: flex;
@@ -183,6 +216,54 @@
 }
 .tip b {
   text-decoration: none;
+}
+#lesson .tip,
+.inspect .tip {
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  text-align: left;
+  background: none;
+  align-items: center;
+  font-size: var(--caption);
+  line-height: 1.22;
+}
+.tipCopy {
+  display: grid;
+  gap: 2px;
+  flex: 1;
+  min-width: 0;
+}
+.tipLead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tipLead b {
+  white-space: nowrap;
+}
+.tipLead .notation {
+  color: #fbf9ef;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-underline-offset: 2px;
+  padding-bottom: 2px;
+}
+.tipText {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  padding-bottom: 1px;
+  color: #dddcd4;
+}
+.tipText u {
+  text-underline-offset: 1px;
+}
+.tip:only-child .tipText {
+  -webkit-line-clamp: 4;
 }
 .tip.warning {
   --note: #ffbe8e;
@@ -317,6 +398,9 @@ dialog[open]:has(.inspect) {
 dialog:has(.inspect) > h2 {
   margin: 0;
 }
+#pieceTitle {
+  margin-right: auto;
+}
 #pieceTitle,
 #verdict {
   display: flex;
@@ -326,19 +410,35 @@ dialog:has(.inspect) > h2 {
 .inspect {
   display: grid;
   grid-template-columns: 100%;
-  grid-template-rows: auto minmax(0, 1fr) auto auto auto 46px;
+  grid-template-rows: 54px minmax(0, 1fr) 40px 38px 156px 46px;
   gap: 8px;
   min-height: 0;
 }
 .inspect .choices {
   grid-row: 1;
+  align-items: stretch;
 }
 .inspect .choices button {
   min-height: 44px;
-  padding: 5px 6px;
-  flex-wrap: wrap;
-  gap: 4px;
-  line-height: 1.18;
+  padding: 1px 4px;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+  line-height: 1.1;
+}
+.inspect .choices button .notation {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  padding-bottom: 3px;
+  text-underline-offset: 2px;
+}
+.inspect .choices #attacks {
+  flex-direction: row;
+  flex: 0 0 auto;
 }
 .inspect .choices #played[aria-pressed="true"] {
   color: #ffdf92;
@@ -350,7 +450,9 @@ dialog:has(.inspect) > h2 {
 }
 .inspect #translation {
   grid-row: 3;
-  line-height: 1.3;
+  line-height: 1.24;
+  align-self: center;
+  font-size: var(--caption);
   margin: 0;
   min-height: 17px;
 }
@@ -370,10 +472,14 @@ dialog:has(.inspect) > h2 {
   grid-row: 5;
   display: grid;
   grid-template-columns: 1fr auto;
-  align-content: center;
+  grid-template-rows: 38px minmax(0, 1fr);
+  min-height: 0;
   background: #373630;
   padding: 0 4px 8px 11px;
   gap: 3px 0;
+}
+.inspect:has(#variation[hidden]) .reviewContent {
+  grid-row: 4/6;
 }
 #verdict {
   font-size: var(--body);
@@ -399,6 +505,7 @@ dialog:has(.inspect) > h2 {
 #engineStats {
   display: grid;
   grid-template-columns: auto auto;
+  align-content: center;
   gap: 4px;
   font-size: var(--caption);
 }
@@ -459,8 +566,7 @@ dialog:has(.inspect) > h2 {
     gap: 4px;
   }
   #lesson {
-    min-height: 0;
-    padding: 6px 10px;
+    padding: 2px 10px 6px;
   }
   #summaryMove .tip {
     font-size: 13px;
@@ -477,8 +583,8 @@ dialog:has(.inspect) > h2 {
   #grades .legend button {
     min-height: 22cqh;
   }
-  #lesson .tip:nth-child(2) {
-    display: none;
+  #summaryMove {
+    grid-template-rows: 38px minmax(0, 1fr);
   }
 }
 #review .emptyReview {
@@ -490,7 +596,7 @@ dialog:has(.inspect) > h2 {
 @container (min-width:530px) and (min-aspect-ratio: 1/1) {
   #reviewBoard {
     grid-template-columns: minmax(0, 1fr) clamp(254px, 40%, 355px);
-    grid-template-rows: 1fr auto;
+    grid-template-rows: minmax(0, 1fr) 48px;
     gap: 14px;
   }
   #reviewBoard .reviewDiagram {
@@ -499,6 +605,7 @@ dialog:has(.inspect) > h2 {
   }
   #summaryMove {
     align-self: center;
+    height: min(100%, 180px);
   }
   #grades .legend {
     grid-template-columns: repeat(3, 1fr);
@@ -518,10 +625,17 @@ dialog:has(.inspect) > h2 {
     gap: 6px;
   }
   .inspect {
+    grid-template-rows: 48px minmax(0, 1fr) 33px 38px 132px 44px;
     gap: 5px;
   }
-  .inspect .tip {
-    font-size: 13px;
+  .inspect .tip:not(:only-child) .tipText {
+    -webkit-line-clamp: 1;
+  }
+  .inspect .tip:only-child .tipText {
+    -webkit-line-clamp: 3;
+  }
+  .inspect .tipCopy {
+    gap: 0;
   }
   .inspect .advice {
     gap: 4px;
@@ -539,7 +653,7 @@ dialog:has(.inspect) > h2 {
   }
   .inspect {
     grid-template-columns: minmax(0, 1fr) minmax(269px, 0.9fr);
-    grid-template-rows: auto auto auto minmax(0, 1fr) auto;
+    grid-template-rows: 48px auto auto minmax(0, 1fr) 44px;
     column-gap: 12px;
   }
   .inspect #positionView {
@@ -559,15 +673,17 @@ dialog:has(.inspect) > h2 {
   .inspect #variation {
     grid-row: 3;
   }
-  .inspect .reviewContent {
+  .inspect .reviewContent,
+  .inspect:has(#variation[hidden]) .reviewContent {
     grid-row: 4;
     align-self: center;
+    height: min(100%, 162px);
   }
   .inspect .paging {
     grid-row: 5;
   }
 }
-@media (max-width: 389px) {
+@media (max-width: 420px), (min-width: 601px) and (max-height: 770px) {
   #attacks span,
   #verdict small {
     display: none;
@@ -592,5 +708,59 @@ dialog:has(.inspect) > h2 {
 @container (max-width:455px) {
   #practiceGame span {
     display: none;
+  }
+}
+@container (max-height:149px) {
+  #lesson .tip:not(:only-child) .tipText {
+    -webkit-line-clamp: 1;
+  }
+  #lesson .tip:only-child .tipText {
+    -webkit-line-clamp: 3;
+  }
+  #lesson .tipCopy {
+    gap: 0;
+  }
+}
+@container (max-height:106px) {
+  #lesson .tip:not(:only-child) .tipText {
+    display: none;
+  }
+}
+@media (min-width: 601px) and (max-height: 455px) {
+  .inspect .tip:not(:only-child) .tipText {
+    -webkit-line-clamp: 1;
+  }
+  .inspect .reviewContent {
+    grid-template-rows: 32px minmax(0, 1fr);
+  }
+  #engineInfo {
+    min-height: 32px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #reviewBoard .lines,
+  .inspect .lines {
+    animation: revealMove 115ms ease-out;
+  }
+  @keyframes revealMove {
+    from {
+      opacity: 0.3;
+    }
+  }
+}
+
+@container (max-height:405px) and (max-width:529px) {
+  #reviewBoard {
+    grid-template-rows: minmax(0, 1fr) 115px 44px;
+    gap: 6px;
+  }
+  #summaryMove {
+    grid-template-rows: 36px minmax(0, 1fr);
+  }
+}
+@media (max-height: 675px) {
+  #review:not([hidden]) {
+    padding: 0;
+    gap: 6px;
   }
 }

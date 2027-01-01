@@ -35,15 +35,15 @@ const as64 = (raw) => {
     s += String.fromCharCode(...raw.subarray(i, i + 4096));
   return btoa(s);
 };
-async function body(r) {
+async function body(r, limit = 104000) {
   check(
     r.method === "POST" &&
       r.headers.get("content-type")?.startsWith("application/json"),
     405,
   );
-  check(+r.headers.get("content-length") <= 104000, 413);
+  check(+r.headers.get("content-length") <= limit, 413);
   const t = await r.text();
-  check(t.length <= 104000, 413);
+  check(t.length <= limit, 413);
   const v = JSON.parse(t);
   check(v && typeof v === "object" && !Array.isArray(v));
   return v;
@@ -70,11 +70,11 @@ const reviewTools = [
   ],
   [
     "inspect_correction",
-    "Read one correction with original and corrected squares (a8 through h1) and the optional board image.",
+    "Read one correction with original and corrected squares (a8 through h1) and the optional photo or 12-frame replay.",
   ],
   [
     "finish_correction",
-    "Mark one correction reviewed and permanently remove its board photo after analysis.",
+    "Mark one correction reviewed and permanently remove its board photo or replay after analysis.",
   ],
 ];
 async function mcp(r, e) {
@@ -88,7 +88,7 @@ async function mcp(r, e) {
   if (v.method === "initialize")
     return rpc({
       protocolVersion: v.params.protocolVersion,
-      serverInfo: { name: "Knightspeed", version: "3.6.1" },
+      serverInfo: { name: "Knightspeed", version: "4.0" },
       capabilities: { tools: {} },
     });
   if (v.method === "tools/list")
@@ -136,6 +136,17 @@ async function mcp(r, e) {
     const content = [
       txt({
         kind: row.kind,
+        reason: row.reason,
+        replay:
+          row.image && row.expires > Date.now() && row.media
+            ? {
+                type: row.media,
+                columns: 3,
+                rows: 4,
+                fps: 3,
+                order: "left to right, oldest first",
+              }
+            : null,
         mode: row.mode,
         version: row.version,
         before: JSON.parse(row.prior),
@@ -205,7 +216,7 @@ async function publish(r, e) {
       count === Math.ceil(size / partSize) &&
       count <= 64 &&
       count > 0 &&
-      version === "3.6.1",
+      version === "4.0",
   );
   const latest = fileKey(kind);
   const current = await b.head(latest);
@@ -476,7 +487,7 @@ async function handle(r, e, ctx) {
       await hash(token),
     ).first();
     check(device, 401, "Pair again");
-    const v = await body(r);
+    const v = await body(r, p === "/api/device/report" ? 430000 : 104000);
     if (p === "/api/device/game")
       return json(await saveGame(e, device.owner, v));
     if (p === "/api/device/report") {
@@ -486,9 +497,11 @@ async function handle(r, e, ctx) {
     if (p === "/api/device/privacy") {
       check(typeof v.reports === "boolean" && typeof v.photos === "boolean");
       await q(
-        "UPDATE devices SET reports=?, photos=? WHERE credential=?",
+        "UPDATE devices SET reports=?, photos=?, boardClip=?, uiClip=? WHERE credential=?",
         +v.reports,
         +(v.reports && v.photos),
+        +(v.reports && v.boardClip === true),
+        +(v.reports && v.uiClip === true),
         device.credential,
       ).run();
       return json({ ok: true });
@@ -516,7 +529,7 @@ async function handle(r, e, ctx) {
       user,
     ).first();
     const phone = await q(
-      "SELECT paired,reports,photos FROM devices WHERE owner=?",
+      "SELECT paired,reports,photos,boardClip,uiClip FROM devices WHERE owner=?",
       user,
     ).first();
     const games = await all(

@@ -38,7 +38,6 @@
 #learn.personal .focusCard div,
 #learn.personal .progressHead,
 #learn.personal .repOrigin,
-#learn.personal .repTools > div,
 #learn.personal .repGrade {
   display: flex;
   align-items: center;
@@ -136,13 +135,7 @@
   font-weight: 800;
   font-size: var(--caption);
 }
-#learn.personal .repSpace {
-  --notes: clamp(182px, 30cqh, 242px);
-  display: grid;
-  height: calc(100% - 51px);
-  grid-template-rows: 44px minmax(0, 1fr) var(--notes);
-  row-gap: clamp(4px, 1.3cqh, 15px);
-}
+
 #learn.personal .repOrigin {
   justify-content: space-between;
   font-size: var(--body);
@@ -158,8 +151,7 @@
   align-items: center;
   gap: 7px;
 }
-#learn.personal .repOrigin img,
-#learn.personal .repDetail img {
+#learn.personal .repOrigin img {
   width: 24px;
   height: 24px;
   flex: none;
@@ -216,215 +208,14 @@
   font-weight: 900;
   color: #faf8ee;
 }
-#learn.personal .repInfo {
-  display: grid;
-  min-width: 0;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: clamp(6px, 1.6cqh, 14px);
-  padding-bottom: 4px;
-}
-#learn.personal .repCue {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 10px;
-  min-width: 0;
-  line-height: 1.26;
-  font-size: clamp(14px, 4cqw, 16px);
-  font-weight: 700;
-  color: #e3e1d8;
-}
-#learn.personal .repTalk {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  min-width: 0;
-}
-#learn.personal .repTalk b {
-  display: block;
-  font-size: var(--label);
-  font-weight: 950;
-  letter-spacing: -0.35px;
-  margin-bottom: 4px;
-  color: #f6f5ee;
-}
-#learn.personal .repTalk em {
-  font-style: normal;
-  color: #bbe88b;
-  white-space: normal;
-  margin-left: 4px;
-  font-size: var(--body);
-  letter-spacing: 0;
-}
-#learn.personal .repCue u {
-  color: #f1d392;
-  text-underline-offset: 3px;
-  text-decoration-style: dashed;
-  text-decoration-thickness: 1px;
-}
-#learn.personal .repPortrait {
-  display: grid;
-  place-items: center;
-  flex: none;
-  background: radial-gradient(ellipse at 60% 85%, #546638, #39462c);
-  width: clamp(49px, 15cqw, 70px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  position: relative;
-}
-#learn.personal .repPortrait svg {
-  width: 68%;
-  height: 68%;
-}
-#learn.personal .repPortrait:after {
-  content: "";
-  position: absolute;
-  right: 0;
-  top: 56%;
-  width: 21%;
-  height: 19%;
-  background: #44532f;
-  clip-path: polygon(0 0, 100% 100%, 0 80%);
-}
-#learn.personal .retry .repPortrait,
-#learn.personal .assisted .repPortrait {
-  background: #554329;
-}
-#learn.personal .retry .repPortrait path:first-child,
-#learn.personal .assisted .repPortrait path:first-child {
-  fill: #f6ca7e;
-}
-#learn.personal .replay .repTalk em,
-#learn.personal .retry .repTalk b {
-  color: #f4c578;
-}
-#learn.personal .repDetail {
-  display: flex;
-  gap: 9px;
-  align-items: center;
-  font-size: var(--caption);
-  color: #dad7cc;
-  background: #33322d;
-  padding: 9px 13px;
-  border-radius: 12px;
-}
-#learn.personal .repDetail b {
-  color: #faf8ee;
-  font-weight: 900;
-  margin-right: 3px;
-}
-#learn.personal .repDetail svg {
-  flex: none;
-  color: #bce88c;
-}
-#learn.personal .repDetail.historical {
-  background: linear-gradient(110deg, #453a29, #363129);
-  color: #eee2c9;
-}
-#learn.personal .repDetail.historical b,
-#learn.personal .repDetail.historical svg {
-  color: #f5ca79;
-}
-#learn.personal .repTools {
-  display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.25fr);
-  gap: 10px;
-  align-items: center;
-}
-#learn.personal .repTools button {
-  min-width: 0;
-  min-height: 48px;
-  padding: 0 5px;
-}
-#learn.personal .repTools button:not(.primary) {
-  background: none;
-  color: #d4d0c5;
-  font-size: clamp(13px, 3.8cqw, 15px);
-  gap: 6px;
-}
-#learn.personal .repTools .primary svg {
-  width: 20px;
-  height: 20px;
-}
-@container (max-height:622px) {
-  #learn.personal .repSpace {
-    --notes: 174px;
-    gap: 5px;
-  }
-  #learn.personal .repCue {
-    font-size: 14px;
-    gap: 6px;
-  }
-  #learn.personal .repTalk {
-    gap: 9px;
-  }
-  #learn.personal .repTalk b {
-    font-size: 16px;
-    margin-bottom: 2px;
-  }
-  #learn.personal .repDetail {
-    padding: 6px 10px;
-    font-size: 12px;
-  }
-  #learn.personal .repInfo {
-    gap: 5px;
-  }
-  #learn.personal .repTools button {
-    min-height: 44px;
-  }
-}
+
 @container (max-width:350px) {
-  #learn.personal .repPortrait {
-    display: none;
-  }
-  #learn.personal .repTools {
-    gap: 5px;
-    grid-template-columns: 1fr 1.1fr;
-  }
-  #learn.personal .repTools button {
-    padding: 0 1px;
-  }
   #learn.personal .compareChoices strong img {
     width: 17px;
     height: 17px;
   }
 }
 @container (min-width:540px) and (min-aspect-ratio:9/10) {
-  #learn.personal .repSpace {
-    grid-template-columns: minmax(0, 1fr) 40%;
-    grid-template-rows: 44px 1fr;
-    column-gap: 18px;
-  }
-  #learn.personal .lessonSpace {
-    grid-area: 1/1/3/2;
-  }
-  #learn.personal .repOrigin {
-    grid-area: 1/2;
-  }
-  #learn.personal .repInfo {
-    grid-area: 2/2;
-    align-content: center;
-    grid-template-rows: auto auto;
-    gap: 20px;
-  }
-  #learn.personal .repTalk {
-    flex-direction: column;
-    align-items: flex-start;
-  }
-  #learn.personal .repPortrait {
-    width: 58px;
-  }
-  #learn.personal .repCue {
-    gap: 16px;
-  }
-  #learn.personal .repTools {
-    display: flex;
-    flex-direction: column-reverse;
-    gap: 2px;
-  }
-  #learn.personal .repTools button {
-    width: 100%;
-  }
   #learn.personal .compareChoices button {
     font-size: 13px;
     gap: 2px;
@@ -434,53 +225,144 @@
     height: 18px;
   }
 }
-@container (min-width:540px) and (max-height:436px) {
-  #learn.personal .repSpace {
-    grid-template-rows: 40px minmax(0, 1fr);
-  }
-  #learn.personal .repInfo {
-    padding-bottom: 0;
-  }
-  #learn.personal .repPortrait {
-    display: none;
-  }
-  #learn.personal .repInfo,
-  #learn.personal .repCue {
-    gap: 6px;
-  }
-  #learn.personal .repTools {
-    display: grid;
-    grid-template-columns: 1.15fr 1fr;
-  }
-  #learn.personal .repTools button:not(.primary) {
-    font-size: 13px;
-  }
-}
 
 @container (min-width:540px) and (min-aspect-ratio:9/10) and (min-height:437px) {
-  #learn.personal .repSpace {
-    grid-template-rows: 1fr auto 1fr;
-  }
-  #learn.personal .lessonSpace {
-    grid-area: 1/1/4/2;
-  }
-  #learn.personal .repOrigin {
-    align-self: end;
-    height: 44px;
-  }
-  #learn.personal .repInfo {
-    min-height: 0;
-  }
 }
-@container (max-height:370px) {
-  #learn.personal .repDetail {
-    padding: 4px 7px;
-    line-height: 1.15;
-  }
-  #learn.personal .repDetail:not(.historical) {
-    display: none;
+
+#learn.personal .repCue {
+  background: linear-gradient(115deg, #383932, #302f2b);
+  padding: 12px 14px;
+  border-radius: 14px;
+}
+#learn.personal .repPortrait {
+  background: #455832;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+#learn.personal .repPortrait svg {
+  width: 26px;
+  height: 26px;
+}
+#learn.personal .repTalk {
+  position: relative;
+  padding-left: 48px;
+}
+#learn.personal .repTalk b {
+  display: block;
+  color: #faf9ef;
+  font-size: clamp(17px, 4.7cqw, 19px);
+  line-height: 1.16;
+  font-weight: 900;
+  margin-bottom: 5px;
+}
+#learn.personal .retry .repTalk b,
+#learn.personal .assisted .repTalk b {
+  color: #f5ce83;
+}
+#learn.personal .repTalk em {
+  font-style: normal;
+  font-size: var(--body);
+  color: #bde88c;
+}
+#learn.personal .replay .repTalk em {
+  color: #f5ce83;
+}
+#learn.personal :is(.retry, .assisted) .repPortrait {
+  background: #5a4729;
+}
+#learn.personal :is(.retry, .assisted) .repPortrait path:first-child {
+  fill: #f6ca7e;
+}
+#learn.personal .repDetail {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-top: 9px;
+  padding-left: 48px;
+  color: var(--muted);
+  font-size: var(--caption);
+}
+#learn.personal .repDetail img {
+  height: 20px;
+  width: 20px;
+}
+#learn.personal .repDetail b {
+  color: #dbdbd3;
+}
+#learn.personal .repDetail svg {
+  color: #bdea8d;
+}
+#learn.personal .repDetail.historical {
+  padding-left: 0;
+  color: #e2dfd5;
+}
+#learn.personal .historical b,
+#learn.personal .historical svg {
+  color: #f5cc81;
+}
+#learn.personal .repTools {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+}
+#learn.personal .repTools button {
+  min-height: 46px;
+  min-width: 0;
+  padding: 0 5px;
+  font-size: clamp(14px, 4cqw, 16px);
+}
+#learn.personal .repTools button:not(.primary) {
+  background: transparent;
+  color: #d0cfc5;
+}
+#learn.personal .repTools :is([data-practice="hint"], [data-practice="reset"]) {
+  min-height: 44px;
+  background: #47402f;
+  color: #f9d487;
+  box-shadow: none;
+}
+@container (max-height:605px) {
+  #learn.personal .repCue {
+    padding: 9px 10px;
   }
   #learn.personal .repTalk b {
-    line-height: 1.08;
+    font-size: 16px;
+    margin-bottom: 3px;
+  }
+  #learn.personal .repDetail {
+    margin-top: 5px;
+  }
+  #learn.personal .repDetail.historical {
+    font-size: 12px;
+  }
+}
+@container (min-width:540px) and (min-aspect-ratio:9/10) {
+  #learn.personal .repTools button {
+    font-size: 14px;
+  }
+  #learn.personal .repTools {
+    grid-template-columns: 1.2fr 1fr;
+    gap: 4px;
+  }
+}
+#learn.personal .compareChoices button {
+  min-height: 40px;
+}
+#learn.personal .repDetail.previous {
+  padding-left: 48px;
+}
+@container (max-height:370px) {
+  #learn.personal .repCue {
+    padding: 7px 9px;
+    font-size: 13px;
+  }
+  #learn.personal .repDetail {
+    margin-top: 3px;
   }
 }

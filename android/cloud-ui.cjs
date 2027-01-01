@@ -28,7 +28,7 @@ const { chromium } = require("playwright"),
     const click = (s) => p.click(s);
     const settings = async () => {
       await click("#settings");
-      await click(".settingsTabs button:nth-child(3)");
+      await click("#cloudPanel summary");
     };
     await settings();
     assert(!(await p.isChecked("#ksGuest")));
@@ -41,11 +41,21 @@ const { chromium } = require("playwright"),
     assert(await p.isDisabled("#ksPhotos"));
     assert(await p.isDisabled("#ksSave"));
     await click("#ksReports");
+    assert(!(await p.isChecked("#ksBoardClip")));
+    assert(!(await p.isChecked("#ksUIClip")));
+    await click("#ksBoardClip");
+    await p.waitForFunction(() => localStorage.shareBoardClip === "yes");
+    await click("#ksUIClip");
+    await p.waitForFunction(() => localStorage.shareUIClip === "yes");
     await click("#ksPhotos");
     await p.waitForFunction(() => localStorage.sharePhotos === "yes");
     await click("#ksReports");
     await p.waitForFunction(
-      () => !localStorage.shareReports && !localStorage.sharePhotos,
+      () =>
+        !localStorage.shareReports &&
+        !localStorage.sharePhotos &&
+        !localStorage.shareUIClip &&
+        !localStorage.shareBoardClip,
     );
     await click("#close");
     await click("nav button:nth-child(2)");
@@ -62,7 +72,16 @@ const { chromium } = require("playwright"),
     const sent = await p.evaluate(() => window.sent);
     assert.deepEqual(
       sent.map((s) => s[0]),
-      ["pair", "privacy", "privacy", "privacy", "game", "unlink"],
+      [
+        "pair",
+        "privacy",
+        "privacy",
+        "privacy",
+        "privacy",
+        "privacy",
+        "game",
+        "unlink",
+      ],
     );
     await p.fill("#ksName", "PlayerTest");
     await p.fill("#ksPass", "Local Test Password");
@@ -71,8 +90,13 @@ const { chromium } = require("playwright"),
     assert(!(await p.isChecked("#ksReports")));
     assert.equal(await p.evaluate(() => localStorage.guestSharing), undefined);
     assert.equal(await p.evaluate(() => sent.at(-1)[0]), "native-login");
-    assert.deepEqual(sent[4][1].moves, ["e2e4"]);
-    assert.deepEqual(sent[3][1], { reports: false, photos: false });
+    assert.deepEqual(sent[6][1].moves, ["e2e4"]);
+    assert.deepEqual(sent[5][1], {
+      reports: false,
+      photos: false,
+      boardClip: false,
+      uiClip: false,
+    });
     console.log(
       "Mock Android bridge: pairing, opt-in, revocation, explicit replay and unlink passed",
     );

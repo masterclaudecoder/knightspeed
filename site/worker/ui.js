@@ -1,7 +1,10 @@
 import { Chess } from "chess.js";
 import {
   Download,
-  Camera,
+  LayoutDashboard,
+  ChartNoAxesColumn,
+  GraduationCap,
+  BookOpen,
   UserRound,
   History,
   ScanLine,
@@ -210,13 +213,20 @@ function account() {
     "</div><small>One phone per account. Pairing leaves sharing off.</small></div>" +
     (linked
       ? '<div class="card pad"><h2>Phone permissions</h2>' +
-        ["Correction reports", "Board photos"]
+        [
+          "Correction reports",
+          "Board photo",
+          "Board replay",
+          "Interface replay",
+        ]
           .map(
             (s, i) =>
               '<div class="row">' +
               s +
               "<b>" +
-              (state.phone[i ? "photos" : "reports"] ? "On" : "Off") +
+              (state.phone[["reports", "photos", "boardClip", "uiClip"][i]]
+                ? "On"
+                : "Off") +
               "</b></div>",
           )
           .join("") +
@@ -328,36 +338,51 @@ function tiles(board, marks = [], flip = false, alert = false) {
     })
     .join("");
 }
-// A placement diagram, independent of player data and the saved-game library.
-function setupGuide() {
-  const panel = $(".placement"),
-    board = $("#placementBoard"),
-    tip = $("#pawnTip");
-  const start = boardData(new Chess());
-  function select(corner) {
-    const files = corner[0] === "a" ? ["g", "h"] : ["a", "b"];
-    const rank = corner[1] === "8" ? "2" : "7";
-    const pawns = files.map((f) => f + rank);
-    const targets = pawns.join(" and ");
-    for (const button of panel.querySelectorAll("button")) {
-      const selected = button.dataset.corner === corner;
-      button.setAttribute("aria-pressed", String(selected));
-      button.innerHTML =
-        (selected ? icon(Camera, 18) : "") + button.dataset.corner;
-    }
-    board.innerHTML = tiles(start, pawns.map(index));
-    board.setAttribute(
-      "aria-label",
-      "Starting position with pawns on " + targets + " highlighted",
-    );
-    tip.textContent = "Keep the bases of " + targets + " visible.";
-  }
-  for (const button of panel.querySelectorAll("button"))
-    button.onclick = () => select(button.dataset.corner);
-  select("a8");
-  panel.hidden = false;
+const product = $("#product"),
+  steps = [...document.querySelectorAll("[data-shot]")];
+for (const [i, button] of steps.entries()) {
+  button.insertAdjacentHTML(
+    "afterbegin",
+    icon([ChartNoAxesColumn, GraduationCap, BookOpen][i], 25),
+  );
+  button.onclick = () => {
+    for (const item of steps)
+      item.setAttribute("aria-pressed", String(item === button));
+    product.src = "/" + button.dataset.shot + ".png";
+    product.alt = button.querySelector("span").textContent;
+    if (!window.matchMedia?.("(prefers-reduced-motion: reduce)").matches)
+      product.animate?.(
+        [
+          { opacity: 0.6, transform: "translateY(8px)" },
+          { opacity: 1, transform: "none" },
+        ],
+        { duration: 220 },
+      );
+  };
 }
-setupGuide();
+const menu = $("#menu"),
+  toggle = $("#menuToggle");
+function showMenu(open) {
+  menu.hidden = !open;
+  toggle.setAttribute("aria-expanded", String(open));
+  toggle.innerHTML = icon(open ? X : Menu, 23);
+}
+toggle.onclick = (e) => {
+  e.stopPropagation();
+  showMenu(menu.hidden);
+};
+document.addEventListener("click", (e) => {
+  if (!toggle.contains(e.target)) showMenu(false);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !menu.hidden) {
+    showMenu(false);
+    toggle.focus();
+  }
+});
+$("#dashboard").innerHTML =
+  icon(LayoutDashboard, 19) + "<span>Dashboard</span>";
+$("#dashboard").setAttribute("aria-label", "Dashboard");
 // A composed exercise, independent of the player's saved games.
 const hintButton = $("#tryHint");
 hintButton.hidden = false;
@@ -643,6 +668,77 @@ function replays() {
     );
   draw(pos);
 }
+function attachReplay(div, row) {
+  const player = document.createElement("section");
+  player.className = "clip";
+  player.innerHTML =
+    "<strong>" +
+    {
+      both: "Board and interface",
+      board: "Board replay",
+      ui: "Interface replay",
+    }[row.media] +
+    '</strong><canvas width="' +
+    (row.media === "both" ? 384 : 192) +
+    '" height="192"></canvas><div><button aria-label="Play replay"></button><input aria-label="Frame" type="range" min="0" max="11" value="11"><output></output></div>';
+  div.querySelector(".compare").before(player);
+  const canvas = player.querySelector("canvas"),
+    ctx = canvas.getContext("2d"),
+    play = player.querySelector("button"),
+    range = player.querySelector("input"),
+    img = new Image();
+  let interval;
+  const pause = () => {
+    clearInterval(interval);
+    interval = null;
+    play.innerHTML = icon(Play);
+    play.setAttribute("aria-label", "Play replay");
+  };
+  function draw() {
+    const i = +range.value,
+      w = canvas.width;
+    ctx.drawImage(
+      img,
+      (i % 3) * w,
+      Math.floor(i / 3) * 192,
+      w,
+      192,
+      0,
+      0,
+      w,
+      192,
+    );
+    player.querySelector("output").textContent =
+      i === 11 ? "Now" : ((i - 11) / 3).toFixed(1) + " s";
+  }
+  pause();
+  play.disabled = range.disabled = true;
+  img.onload = () => {
+    play.disabled = range.disabled = false;
+    draw();
+  };
+  img.onerror = () => {
+    player.textContent = "Replay unavailable";
+  };
+  img.src = "/api/image?id=" + row.id;
+  play.onclick = () => {
+    if (interval) return pause();
+    if (+range.value === 11) range.value = 0;
+    draw();
+    play.innerHTML = icon(Pause);
+    play.setAttribute("aria-label", "Pause replay");
+    interval = setInterval(() => {
+      if (!player.isConnected || document.hidden) return pause();
+      range.value = +range.value + 1;
+      draw();
+      if (+range.value === 11) pause();
+    }, 333);
+  };
+  range.oninput = () => {
+    pause();
+    draw();
+  };
+}
 async function reports(admin, key) {
   if (!state.signedIn)
     return gated(
@@ -675,6 +771,7 @@ async function reports(admin, key) {
   }
   const kinds = {
     missed: "Missed move",
+    compare: "Board matched",
     undo: "Camera undo",
     scan: "Scan correction",
     manual: "Board edit",
@@ -711,10 +808,14 @@ async function reports(admin, key) {
           steady: "Wait longer",
           review: "Confirm moves",
         }[row.mode] +
-        "</small></div><p>Changed " +
-        changes.map(name).join(", ") +
+        "</small></div>" +
+        (row.reason ? "<strong>" + esc(row.reason) + "</strong>" : "") +
+        "<p>" +
+        (changes.length
+          ? "Changed " + changes.map(name).join(", ")
+          : "No squares changed") +
         '</p><div class="compare">' +
-        (row.photo
+        (row.photo && !row.media
           ? '<div>Camera<img src="/api/image?id=' +
             row.id +
             '" alt="Shared board crop"></div>'
@@ -740,19 +841,20 @@ async function reports(admin, key) {
             })
           : row.reviewed
             ? "Reviewed"
-            : "No photo") +
+            : "No media") +
         '</small><button class="' +
         (admin ? "primary" : "red") +
         '">' +
         icon(admin ? Check : Trash2) +
         (admin ? "Finish review" : "Delete") +
         "</button></div>";
-      div.querySelector("button").onclick = () =>
+      if (row.photo && row.media) attachReplay(div, row);
+      div.querySelector(".row button").onclick = () =>
         confirm(
           admin ? "Finish review?" : "Delete report?",
           admin
-            ? "Permanently remove the photo and keep the board correction."
-            : "Remove the board states and any attached photo.",
+            ? "Permanently remove the attached media and keep the board correction."
+            : "Remove the board states and any attached media.",
           () => api(admin ? "review" : "delete-report", { id: row.id }),
           admin ? "Finish" : "Delete",
         );
@@ -763,24 +865,54 @@ async function reports(admin, key) {
 function changes() {
   const versions = [
     [
+      "4.0",
+      [
+        "Suggest options for the engine, search depth and side to coach",
+        "Instructor topics for played moves, suggestions and explanations",
+        "Optional reasons for corrections and takebacks",
+        "Separate opt-ins for silent board and interface replays",
+        "Playback and frame scrubbing in Corrections",
+        "An interactive product tour and player dashboard",
+      ],
+      [
+        "Analysis keeps the selected move and panel across tab changes",
+        "The review board stays the same size as the controls change",
+        "Lesson boards stay aligned across prompts, hints and answers",
+        "Time control values sit in the center of their fields",
+      ],
+      [
+        "Modes is beside the game clock",
+        "Account opens from the first row in Settings",
+        "Review tips name the side and explain the move",
+        "Lesson text wraps beneath the board",
+        "Good has a brighter single cue and errors use distinct rhythms",
+        "The camera shows one correction action at a time",
+      ],
+      [
+        "The Modes subtab in Settings",
+        "Camera placement instructions on the landing page",
+        "Player names in the site navigation",
+      ],
+    ],
+    [
       "3.6.1",
       [
         "A move recap before each personal puzzle",
         "Checking lines and explanations for mates",
-        "Historical notes on Beale, Lucena, López and Réti"
+        "Historical notes on Beale, Lucena, López and Réti",
       ],
       [
         "Related lessons now return to the same puzzle and keep your course bookmark",
-        "The board stays in place when you compare moves"
+        "The board stays in place when you compare moves",
       ],
       [
         "Compare your move and the solution directly above the board",
-        "Hints now reveal one square at a time and can be hidden"
+        "Hints now reveal one square at a time and can be hidden",
       ],
       [
         "The single-puzzle counter",
-        "The two-row grid of competing result buttons"
-      ]
+        "The two-row grid of competing result buttons",
+      ],
     ],
     [
       "3.6",
@@ -789,19 +921,15 @@ function changes() {
         "Personal practice from mistakes in your own games",
         "24 opening and trap lines with move explanations",
         "Saved openings and mixed drills for either color",
-        "Optional offline Northern English voice for lessons and games"
+        "Optional offline Northern English voice for lessons and games",
       ],
-      [
-        "Crowded lesson controls on small screens"
-      ],
+      ["Crowded lesson controls on small screens"],
       [
         "Choose your side before play so practice focuses on your moves",
         "Open a game’s practice positions directly from Analysis",
-        "Opening drills group color selection with Start drill"
+        "Opening drills group color selection with Start drill",
       ],
-      [
-        "Number-only lesson buttons"
-      ]
+      ["Number-only lesson buttons"],
     ],
     [
       "3.5",
@@ -809,23 +937,23 @@ function changes() {
         "36 interactive lessons from first moves to endgames",
         "Hints, saved progress and practice for difficult exercises",
         "Natural notation in Analysis & indicators",
-        "Captured pieces and material balance on Board"
+        "Captured pieces and material balance on Board",
       ],
       [
         "Analysis losing the selected move during fast navigation",
         "Analysis controls falling below the screen on small phones",
         "Move history jumping to the start when the display changes size",
-        "Edge noise delaying low-contrast pawn moves"
+        "Edge noise delaying low-contrast pawn moves",
       ],
       [
         "Full-width board with a move strip on phones",
         "Short coaching cues with icons and highlighted squares",
-        "Reanalyze game starts a fresh engine search"
+        "Reanalyze game starts a fresh engine search",
       ],
       [
         "Arrowhead outlines and bright blue accents",
-        "Extra turn label beside the active player"
-      ]
+        "Extra turn label beside the active player",
+      ],
     ],
     [
       "3.4",
@@ -951,7 +1079,7 @@ function changes() {
 }
 function privacy() {
   root.innerHTML =
-    '<section class="narrow"><h1>Privacy</h1><article class="card pad"><h2>Play offline</h2><p>No account is required for the app. Signing in or using a pairing code connects one phone at a time. Pairing alone shares no games or corrections.</p><h2>Private games</h2><p>Save replay online sends the starting position, moves, time control and timeout result. No video or photos. Delete a replay in My games.</p><h2>Anonymous corrections</h2><p>Guests can opt in to share before and after layouts, mode, version, event type and time. No photos or account ID. The developer can review them. Daily cleanup deletes guest reports after seven days. A short-lived request counter limits abuse.</p><h2>Account diagnostics</h2><p>When enabled, camera corrections send the before and after board layouts, event type, tracking mode, version and submission time. Photos require a separate switch. A 320 × 320 board crop may include a hand or background if alignment is wrong.</p><p>The developer and their authorized agent can review reports. The review inbox omits your profile. Photos become inaccessible after seven days. The site deletes them on review or during cleanup. Board states remain until you delete the report or account. Deletion covers the site, not copies already shared in a review conversation.</p><h2>Control your data</h2><p>Switch off sharing in the app to stop new reports. Delete existing reports under Corrections. Unpair a phone or remove your Knightspeed data in Account. This does not delete your ChatGPT account.</p><p>Sign-in uses a session cookie. Local usernames are separate from ChatGPT identities. There is no email recovery for local accounts.</p><a class="btn" href="#account">Account</a></article></section>';
+    '<section class="narrow"><h1>Privacy</h1><article class="card pad"><h2>Play offline</h2><p>No account is required for the app. Signing in or using a pairing code connects one phone at a time. Pairing alone shares no games or corrections.</p><h2>Private games</h2><p>Save replay online sends the starting position, moves, time control and timeout result. No video or photos. Delete a replay in My games.</p><h2>Anonymous corrections</h2><p>Guests can opt in to share before and after layouts, mode, version, event type, optional reason and time. No photos or account ID. The developer can review them. Daily cleanup deletes guest reports after seven days. A short-lived request counter limits abuse.</p><h2>Account diagnostics</h2><p>When enabled, camera corrections send the before and after board layouts, event type, optional reason, tracking mode, version and submission time. Board photos, board replay and interface replay are separate opt-ins. The phone buffers up to four silent seconds in memory during tracking. A confirmed correction may send up to 12 frames in place of a still. Board crops can include hands or background. Interface replay reconstructs the clocks, moves, grades and tracker messages. It cannot see account screens, other apps or notifications.</p><p>The developer and their authorized agent can review reports. The review inbox omits your profile. Photos and replays attached to corrections become inaccessible after seven days. The site deletes this media on review or during cleanup. Board states remain until you delete the report or account. Deletion covers the site, not copies already shared in a review conversation.</p><h2>Control your data</h2><p>Switch off sharing in the app to stop new reports. Delete existing reports under Corrections. Unpair a phone or remove your Knightspeed data in Account. This does not delete your ChatGPT account.</p><p>Sign-in uses a session cookie. Local usernames are separate from ChatGPT identities. There is no email recovery for local accounts.</p><a class="btn" href="#account">Account</a></article></section>';
 }
 function route() {
   const key = ++routeKey;
@@ -969,39 +1097,40 @@ function route() {
   root.removeAttribute("aria-busy");
   document.body.dataset.page = page;
   document.title = "Knightspeed | " + pages[page];
-  $("#account").setAttribute(
-    "aria-label",
-    state.signedIn ? "Account" : "Sign in",
-  );
-  $("#nav").innerHTML = [
-    ...(!state.signedIn ? [["setup", "Camera setup", Camera]] : []),
+  showMenu(false);
+  const tabs = [
     ["replays", "Replays", History],
-    ...(state.signedIn ? [["reports", "Corrections", ScanLine]] : []),
+    ["reports", "Corrections", ScanLine],
     ["changes", "Changelog", ScrollText],
-    ...(state.admin ? [["inbox", "Review", ShieldCheck]] : []),
-  ]
-    .map(
-      ([path, label, i]) =>
-        '<a href="#' +
-        path +
-        '" ' +
-        (page === path ? 'aria-current="page"' : "") +
-        ">" +
-        icon(i, 18) +
-        label +
-        "</a>",
-    )
-    .join("");
-  const setupLink = $('#nav a[href="#setup"]');
-  if (setupLink)
-    setupLink.onclick = () => {
-      if (location.hash === "#setup") $("#setup").scrollIntoView?.();
-    };
-  $("#account").innerHTML =
-    icon(UserRound, 18) +
-    "<span>" +
-    (state.signedIn ? esc(state.profile?.name || "Account") : "Sign in") +
-    "</span>";
+  ];
+  const links = (items) =>
+    items
+      .map(
+        ([path, label, g]) =>
+          '<a href="#' +
+          path +
+          '" ' +
+          (page === path ? 'aria-current="page"' : "") +
+          ">" +
+          icon(g, 18) +
+          label +
+          "</a>",
+      )
+      .join("");
+  $("#nav").hidden = !tabs.some(([path]) => page === path);
+  $("#nav").innerHTML = links(tabs);
+  menu.innerHTML =
+    links([
+      ["home", "Home", LayoutDashboard],
+      ...tabs,
+      ...(state.admin ? [["inbox", "Review inbox", ShieldCheck]] : []),
+      ["privacy", "Privacy", LockKeyhole],
+    ]) +
+    '<a href="/get">' +
+    icon(Download, 18) +
+    "Get Android app</a>";
+  $("#account").setAttribute("aria-label", "Account");
+  $("#account").innerHTML = icon(UserRound, 19) + "<span>Account</span>";
   $("#account").onclick = () =>
     state.signedIn ? (location.hash = "account") : signin();
   if (page === "changes") changes();
@@ -1014,7 +1143,6 @@ function route() {
   else if (page === "replays") replays();
   else {
     showHome();
-    if (keyName === "setup") $("#setup").scrollIntoView?.({ block: "start" });
   }
 }
 async function reload() {

@@ -342,8 +342,9 @@ export function openings(host, icon, exit, familyId) {
         f.title +
         "</h2>" +
         button("previous", "Undo last move", Undo2, "restart") +
+        button("drill-reset", "Restart drill", RotateCcw, "restart") +
         bookmark(f) +
-        '</div><div class="bookLayout"><div class="lessonSpace"><div class="lessonGrid" role="group" aria-label="Opening board"></div></div><div class="bookPanel"><div class="bookMode"></div><div class="bookTip"><div class="bookCoach" role="status"></div><button data-what>What if?</button></div><div class="bookChoices"></div><div class="bookTools"></div></div></div>',
+        '</div><div class="bookLayout studyLayout"><div class="bookMode studyTurn"></div><div class="lessonSpace"><div class="lessonGrid" role="group" aria-label="Opening board"></div></div><div class="bookPanel studyInfo"><div class="bookTip studyRead"><div class="bookCoach" role="status"></div><button data-what>What if?</button></div><div class="bookChoices"></div><div class="bookTools"></div></div></div>',
     );
     bindBookmarks();
     const grid = $(".lessonGrid");
@@ -488,9 +489,16 @@ export function openings(host, icon, exit, familyId) {
     selected = null;
     proposed = null;
     if (!m) {
+      selected = a;
       notice = board.inCheck()
-        ? "First, get your king out of check."
-        : "That move is illegal. Try a highlighted square.";
+        ? "Get your king out of check first."
+        : moves.length || board.moves({ square: a }).length
+          ? "The " +
+            names[board.get(a).type] +
+            " can’t reach " +
+            z +
+            ". Try a marked square."
+          : "That piece has no legal move. Choose another piece.";
       paint();
       return;
     }
@@ -648,7 +656,11 @@ export function openings(host, icon, exit, familyId) {
       coach = $(".bookCoach"),
       actions = $(".bookChoices"),
       tools = $(".bookTools");
+    $(".bookLayout").classList.toggle("training", drill);
     $("[data-previous]").hidden = drill;
+    $("[data-drill-reset]").hidden = !drill || finished;
+    bind("[data-drill-reset]", () => start(true, true));
+    actions.hidden = drill && !finished;
     $("[data-what]").hidden = drill;
     mode.innerHTML =
       "<span>" +
@@ -656,10 +668,18 @@ export function openings(host, icon, exit, familyId) {
         ? "Complete"
         : board.isGameOver()
           ? "Game over"
-          : side(board.turn()) + (lock ? " replies" : " to play")) +
+          : image(board.turn(), "p") +
+            side(board.turn()) +
+            (lock ? " replies" : " to play")) +
       "</span>" +
       (drill
-        ? "<strong>" + n + " of " + route.steps.length + "</strong>"
+        ? '<span class="bookTarget">' +
+          route.name +
+          "</span><strong>" +
+          n +
+          " of " +
+          route.steps.length +
+          "</strong>"
         : "<button data-branches>" +
           icon(GitFork, 16) +
           (inside ? route.name : "Side line") +
@@ -671,10 +691,17 @@ export function openings(host, icon, exit, familyId) {
     ) {
       coach.dataset.message = message;
       coach.dataset.move = moveText(last, true);
-      coach.innerHTML =
-        (last && !notice && !target
-          ? "<b>" + moveText(last, true) + "</b> "
-          : "") + message;
+      const headline = notice
+        ? notice.startsWith("Play another")
+          ? "Try a different reply"
+          : "Try again"
+        : target
+          ? "Hint"
+          : last
+            ? side(last.color) + " played " + moveText(last, true)
+            : group.principle;
+      coach.innerHTML = "<b>" + headline + "</b><span>" + message + "</span>";
+      $(".bookTip").scrollTop = 0;
     }
     if (!lock) {
       const lead =
@@ -702,23 +729,24 @@ export function openings(host, icon, exit, familyId) {
           icon(Check, 19) +
           (assisted ? "Line complete" : "Solved without help") +
           "</span>"
-        : '<span class="bookTarget">' +
-          (lock ? "Replying…" : route.name) +
-          "</span><button data-hint " +
-          (lock ? "disabled" : "") +
-          ">" +
-          icon(Lightbulb, 17) +
-          "Hint</button>";
+        : "";
       tools.innerHTML =
         "<button data-explore>" +
         icon(GitFork, 17) +
-        'Explore</button><button class="primary" data-again>' +
-        icon(RotateCcw, 17) +
-        (finished ? "Next drill" : "Restart") +
-        "</button>";
+        "Explore</button>" +
+        (finished
+          ? '<button class="primary" data-again>' +
+            icon(RotateCcw, 17) +
+            "Next drill</button>"
+          : "<button data-hint " +
+            (lock ? "disabled" : "") +
+            ">" +
+            icon(Lightbulb, 17) +
+            (shown ? "Hide hint" : "Get a hint") +
+            "</button>");
       bind("[data-hint]", () => {
         proposed = null;
-        shown = true;
+        shown = !shown;
         assisted = true;
         notice = "";
         paint();

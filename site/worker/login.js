@@ -136,7 +136,7 @@ export async function login(r, e, p, v, native = false) {
   const key = random();
   if (native) {
     await q(
-      "INSERT INTO devices(owner,credential,paired,reports,photos) VALUES(?,?,?,0,0) ON CONFLICT(owner) DO UPDATE SET credential=excluded.credential,paired=excluded.paired,pairing=NULL,until_ms=NULL,reports=0,photos=0",
+      "INSERT INTO devices(owner,credential,paired,reports,photos) VALUES(?,?,?,0,0) ON CONFLICT(owner) DO UPDATE SET credential=excluded.credential,paired=excluded.paired,pairing=NULL,until_ms=NULL,reports=0,photos=0,boardClip=0,uiClip=0",
       owner,
       await hash(key),
       Date.now(),

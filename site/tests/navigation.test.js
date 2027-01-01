@@ -50,11 +50,11 @@ async function page(me, hash = "") {
     },
   };
 }
-test("Public download and setup guide render before authentication", async () => {
+test("Public download and product tour render before authentication", async () => {
   const html = await (await asset("")).text();
-  assert.match(html, /Track moves/);
+  assert.match(html, /Your board/);
   assert.match(html, /Download for Android/);
-  assert.match(html, /Set up your camera/);
+  assert.match(html, /Train on your mistakes/);
   const img = await asset("knight.webp");
   assert.equal(img.headers.get("content-type"), "image/webp");
   assert.equal(
@@ -69,33 +69,23 @@ test("Public download and setup guide render before authentication", async () =>
   assert.equal($(".install").getAttribute("href"), "/get");
   assert.equal($(".alternate").getAttribute("href"), "/download/single");
   assert.equal($(".fileSize").textContent, "77.2 MiB");
-  go("#setup");
-  for (const [corner, targets] of Object.entries({
-    a8: ["g2", "h2"],
-    h8: ["a2", "b2"],
-    a1: ["g7", "h7"],
-    h1: ["a7", "b7"],
-  })) {
-    $('[data-corner="' + corner + '"]').onclick();
-    assert.equal($(".corners [aria-pressed=true]").dataset.corner, corner);
-    assert.deepEqual(
-      Array.from(
-        $("#placementBoard").querySelectorAll(".last"),
-        (t) => t.title,
-      ),
-      targets,
-    );
-    assert.ok($("#pawnTip").textContent.includes(targets.join(" and ")));
-  }
+  assert.ok($("#nav").hidden);
+  assert.equal($("#account").textContent, "Account");
+  $("#menuToggle").click();
+  assert.ok(!$("#menu").hidden);
+  $('[data-shot="opening"]').onclick();
+  assert.equal($("#product").src, "/opening.png");
   go("#replays");
   assert.ok($("#sign"));
+  assert.equal($("#nav").querySelectorAll("a").length, 3);
   assert.equal($("#position"), null);
   go("#home");
   assert.ok($(".hero"));
   go("#reports");
   assert.ok($("#sign"));
+  assert.equal($("#nav").querySelectorAll("a").length, 3);
   go("");
-  assert.ok($(".guide"));
+  assert.ok($("#tour"));
 });
 test("Empty replay lists distinguish paired and unpaired phones", async () => {
   for (const phone of [null, { paired: 123 }]) {

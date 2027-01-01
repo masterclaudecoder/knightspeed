@@ -97,8 +97,7 @@ const { chromium } = require("playwright"),
     await p.click("dialog .primary");
     const bot = process.argv.includes("--bot");
     if (bot) {
-      await p.click("#settings");
-      await p.click(".settingsTabs button:nth-child(2)");
+      await p.click("#modes");
       await p.click("[data-mode=versus]");
       await p.click("#startBot");
     }

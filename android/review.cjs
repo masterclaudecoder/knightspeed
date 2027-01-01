@@ -47,13 +47,50 @@ const { chromium } = require("playwright"),
         },
       };
     });
+    rows.at(-1).a.loss = 123;
+    rows.at(-1).a.grade = "Inaccuracy";
+    rows.at(-2).a.best = rows.at(-2).san;
+    rows.at(-2).a.replyLine = [];
     await p.addInitScript((rows) => {
-      localStorage.current = JSON.stringify({ rows });
+      localStorage.current = JSON.stringify({ rows, mySide: "w" });
+      localStorage.archives = JSON.stringify([
+        {
+          rows: rows.slice(0, 7),
+          date: "1 Jan 2027",
+          result: "Unfinished",
+          minutes: 10,
+          inc: 0,
+          archived: true,
+        },
+      ]);
       localStorage.naturalNotation = "yes";
     }, rows);
     await p.goto("http://127.0.0.1:3123");
     await click("nav button:nth-child(3)");
     await p.waitForSelector("#detailsMove");
+    const stable = async (selector, clicks) => {
+      const positions = await p.evaluate(
+        ([selector, clicks]) => {
+          const rect = () => {
+            const { left, top, width, height } = document
+              .querySelector(selector)
+              .getBoundingClientRect();
+            return [left, top, width, height];
+          };
+          return [
+            rect(),
+            ...clicks.map((id) => {
+              document.getElementById(id).click();
+              return rect();
+            }),
+          ];
+        },
+        [selector, clicks],
+      );
+      assert(positions[0][2] > 120);
+      for (const r of positions.slice(1))
+        assert.deepEqual(r, positions[0], selector + " must not shift");
+    };
     const check = async (s) => {
       const over = await p.evaluate((s) => {
         const rr = document.querySelector(s),
@@ -107,15 +144,45 @@ const { chromium } = require("playwright"),
         await shot(name + width + "x" + height);
         await check("#review");
         if (name === "board") {
+          await stable("#reviewBoard .analysisGrid", [
+            "reviewPrev",
+            "reviewNext",
+          ]);
+          assert.match(
+            await p.innerText("#lesson .warning"),
+            /White can reply/,
+          );
+          assert.match(
+            await p.innerText("#lesson .positive"),
+            /Better for Black/,
+          );
           await click("#detailsMove");
           await p.waitForTimeout(200);
           await shot("detail" + width + "x" + height);
           await check("dialog");
+          await stable("#positionView #setupGrid", [
+            "prev",
+            "next",
+            "engineInfo",
+            "engineInfo",
+            "better",
+            "played",
+          ]);
           await click("#close");
         }
       }
     }
     await p.setViewportSize({ width: 393, height: 852 });
+    await click("#boardTab");
+    await click("#lesson [data-line=reply]");
+    assert.equal(
+      await p.getAttribute("[data-follow='1']", "aria-pressed"),
+      "true",
+    );
+    await click("#close");
+    await click("#lesson [data-line=better]");
+    assert.equal(await p.getAttribute("#better", "aria-pressed"), "true");
+    await click("#close");
     await click("#movesTab");
     await click("#listPagerStart");
     assert(await p.isVisible("[data-row='0']"));
@@ -137,6 +204,44 @@ const { chromium } = require("playwright"),
     await click("#reviewStepStart");
     assert.equal(await p.innerText("#reviewStep span"), "1 of 34");
     assert(await p.isDisabled("#reviewPrev"));
+    // A visit to a different screen must not discard a game's review.
+    const nav = (i) => click("nav button:nth-child(" + i + ")");
+    await nav(4);
+    await click(".historyTabs button:nth-child(2)");
+    await click("[data-index='1']");
+    await click("#reviewPrev");
+    await click("#statsTab");
+    await click("#reviewStats [data-side=b]");
+    await nav(5);
+    await p.waitForSelector("#learn:not([hidden])");
+    await nav(3);
+    await p.waitForSelector("#returnCurrent");
+    assert.equal(await p.innerText("#returnCurrent"), "1 Jan 2027");
+    assert.equal(await p.getAttribute("#statsTab", "aria-pressed"), "true");
+    assert.equal(
+      await p.getAttribute("#reviewStats [data-side=b]", "aria-pressed"),
+      "true",
+    );
+    await click("#boardTab");
+    assert.equal(await p.innerText("#reviewStep span"), "6 of 7");
+    await click("#returnCurrent");
+    await p.waitForSelector("#returnCurrent", { state: "detached" });
+    assert.equal(await p.innerText("#reviewStep span"), "1 of 34");
+    await click("#movesTab");
+    await click("#nextPage");
+    const page = await p.innerText("#listPager span");
+    await click("#deepReview");
+    await nav(2);
+    await p.waitForFunction(
+      () => Number.isFinite(JSON.parse(localStorage.current).rows[0].a.before),
+      null,
+      { timeout: 30000 },
+    );
+    await nav(3);
+    await p.waitForSelector("#listPager");
+    assert.equal(await p.innerText("#listPager span"), page);
+    if ((await p.innerText("#deepReview")).includes("Stop"))
+      await click("#deepReview");
     assert.deepEqual(errors, []);
     console.log(
       "Responsive analysis panels, natural notation and selected position sync passed",

@@ -104,8 +104,7 @@ for (const [level, pawnRank, expected] of [
     const click = (s) => p.click(s),
       current = () => p.evaluate(() => JSON.parse(localStorage.current));
     const settings = async () => {
-      await click("#settings");
-      await click(".settingsTabs button:nth-child(2)");
+      await click("#modes");
     };
     await settings();
     assert.deepEqual(await p.locator(".modeCard b").allTextContents(), [
@@ -118,6 +117,17 @@ for (const [level, pawnRank, expected] of [
       "standard",
     );
     await click("[data-mode=suggest]");
+    await p.selectOption("#hintDepth", "8");
+    await p.check("#hintVoice");
+    await p.check("#say_play");
+    await p.uncheck("#say_why");
+    await p.uncheck("#hintVoice");
+    await click("#startHints");
+    assert.equal(await p.evaluate(() => localStorage.liveDepth), "8");
+    assert.equal(
+      await p.evaluate(() => JSON.parse(localStorage.coach).play),
+      true,
+    );
     await p.waitForSelector("#guide .mini");
     assert.match(await p.innerText("#guide"), /Best for White/);
     await click("nav button:nth-child(2)");

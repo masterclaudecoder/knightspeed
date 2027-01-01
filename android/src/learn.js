@@ -378,14 +378,15 @@ export function learn(host, icon, context = {}) {
         "<h2>" +
         task.title +
         '</h2><button class="ideaToggle" aria-label="Lesson tip" aria-pressed="false">' +
-        icon(BookOpen, 20) +
-        '</button><button class="restart" aria-label="Restart lesson">' +
+        'Tip</button><button class="restart" aria-label="Restart lesson">' +
         icon(RotateCcw, 20) +
-        '</button></div><div class="playPath"><div class="goalStrip"><div class="goal"></div><div class="smallSteps"></div></div><div class="lessonSpace"><div class="lessonGrid" role="group" aria-label="Chess exercise"></div></div><div class="coursePrompt"><div role="status" class="reaction"></div><div class="coachIdea"></div><div class="moveReasons" hidden></div><div class="courseTools"></div></div></div>',
+        '</button></div><div class="playPath studyLayout"><div class="goalStrip studyTurn"><div class="goal"></div><div class="smallSteps"></div></div><div class="lessonSpace"><div class="lessonGrid" role="group" aria-label="Chess exercise"></div></div><div class="coursePrompt studyInfo"><div class="studyRead"><div role="status" class="reaction"></div><div class="coachIdea"></div><div class="moveReasons" hidden></div></div><div class="courseTools"></div></div></div>',
     );
     at(".ideaToggle").onclick = () => {
       const reading = at(".playPath").classList.toggle("readTip");
       at(".ideaToggle").setAttribute("aria-pressed", String(reading));
+      at(".ideaToggle").textContent = reading ? "Task" : "Tip";
+      at(".studyRead").scrollTop = 0;
       if (reading) speak(at(".coachIdea div").innerText);
       else speak(at(".reaction").textContent);
     };
@@ -452,7 +453,16 @@ export function learn(host, icon, context = {}) {
       const moves = b
         .moves({ square: a, verbose: true })
         .filter((m) => m.to === z);
-      if (!moves.length) return reject("That square is out of reach.");
+      if (!moves.length)
+        return reject(
+          b.isCheck()
+            ? "Get out of check first."
+            : "The " +
+                names[b.get(a).type] +
+                " can’t move to " +
+                z +
+                ". Select it to see legal moves.",
+        );
       if (!promotion && moves.some((m) => m.promotion)) {
         s.promotion = { a, z };
         paint();
@@ -470,7 +480,7 @@ export function learn(host, icon, context = {}) {
         if (trial.isInsufficientMaterial())
           return reject("Draw. You need more material to mate.");
         if (task.chapter === 2)
-          return reject("Legal move. Try this opening line.");
+          return reject("Legal move. " + task.goals[Math.floor(index / 2)]);
         if (task.chapter === 4) {
           if (!trial.isCheck())
             return reject("The king is safe. Look for a check.");
@@ -562,6 +572,8 @@ export function learn(host, icon, context = {}) {
     };
     function paint() {
       at(".playPath").classList.remove("readTip");
+      at(".ideaToggle").textContent = "Tip";
+      at(".studyRead").scrollTop = 0;
       at(".ideaToggle").setAttribute("aria-pressed", "false");
       const goal = at(".goal"),
         tools = at(".courseTools"),
@@ -719,10 +731,8 @@ export function learn(host, icon, context = {}) {
           ? '<button class="lessonLink" aria-label="Revisit ' +
             prior.title +
             '">' +
-            icon(Link2, 16) +
-            "<span>" +
-            prior.title +
-            "</span></button>"
+            icon(Link2, 15) +
+            "<span>Review</span></button>"
           : "") +
         "<strong>" +
         (drill
@@ -746,6 +756,22 @@ export function learn(host, icon, context = {}) {
             : s.promotion
               ? "Choose your promotion"
               : task.goals[step]);
+      if (target && !error && !s.promotion) {
+        feedback.textContent =
+          hint === 1
+            ? "Start with the " +
+              names[target.piece] +
+              " on " +
+              target.from +
+              "."
+            : "Move the " +
+              names[target.piece] +
+              " from " +
+              target.from +
+              " to " +
+              target.to +
+              ".";
+      }
       const prompt = feedback.textContent;
       feedback.replaceChildren();
       const copy = document.createElement("span");
@@ -756,7 +782,13 @@ export function learn(host, icon, context = {}) {
           copy.append(sq);
         } else copy.append(token);
       }
+      if (error || target) {
+        const label = document.createElement("strong");
+        label.textContent = error ? "Try again" : "Hint";
+        feedback.append(label);
+      }
       feedback.append(copy);
+      if (error || target) inset.hidden = true;
       const notes = [];
       if (reasons.length && index) {
         // The previous pair remains visible while the learner plans a reply.
@@ -825,24 +857,23 @@ export function learn(host, icon, context = {}) {
           '<button class="hint" ' +
           (reply || s.promotion ? "disabled" : "") +
           ">" +
-          icon(hint ? Target : Lightbulb, 18) +
-          (hint ? "Show move" : "Hint") +
+          icon(hint === 2 ? RotateCcw : hint ? Target : Lightbulb, 17) +
+          (hint === 2 ? "Hide hint" : hint ? "Show move" : "Get a hint") +
           "</button>";
         const label = at(".lastPlayed");
         if (target)
           label.textContent =
-            hint === 2 ? moveText(target) : "Start on " + target.from;
+            hint === 2 ? moveText(target) : "Tap the highlighted piece";
         else if (label && last)
           label.innerHTML =
             picture({ color: last.color, type: last.piece }) +
-            "<span>" +
+            "<span>Last move " +
             moveText(last, true) +
             "</span>";
-        else if (label)
-          label.innerHTML = icon(Target, 16) + "Tap or drag a piece";
+        else if (label) label.textContent = "Tap or drag a piece";
         at(".hint").onclick = () => {
           helped = true;
-          hint = Math.min(2, hint + 1);
+          hint = (hint + 1) % 3;
           error = "";
           from = null;
           remember();

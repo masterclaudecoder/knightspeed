@@ -2229,56 +2229,27 @@ dialog .preference small {
     }
   }
 }
-dialog:has(.settingsTabs) {
+dialog:has(#preferences) {
   height: min(675px, 89dvh);
   overflow: hidden;
 }
-dialog:has(.settingsTabs)[open] {
+dialog:has(#preferences)[open] {
   display: flex;
   flex-direction: column;
 }
-.settingsTabs {
-  display: grid;
-  grid-template-columns: 1fr 1.25fr 1fr;
-  gap: 3px;
-  padding: 4px;
-  background: #1f1f1b;
-  border-radius: 13px;
-  margin-bottom: 8px;
-}
-.settingsTabs button {
-  background: transparent;
-  font-size: var(--caption);
-  gap: 4px;
-  color: var(--muted);
-  padding: 0 3px;
-  min-height: 42px;
-}
-.settingsTabs [aria-selected="true"] {
-  background: #45483a;
-  color: #c7ef93;
-  border-radius: 10px;
-}
-.settingsTabs ~ section {
+#preferences {
   position: relative;
   overflow: auto;
   overscroll-behavior: contain;
   flex: 1;
 }
-.settingsTabs ~ section .actionRow button {
+#preferences .actionRow button {
   font-size: var(--body);
 }
-.settingsTabs ~ section > small,
+#preferences > small,
 #botOptions > small {
   display: block;
   margin: 10px 0;
-}
-#cloudPanel > summary {
-  display: none;
-}
-#cloudPanel.preference {
-  background: none;
-  padding: 0;
 }
 #botOptions #elo {
   width: 100%;
@@ -2562,7 +2533,7 @@ dialog:has(.settingsTabs)[open] {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .settingsTabs button,
+  #modes,
   #status,
   #idle b,
   .finderArt path,
@@ -2994,4 +2965,144 @@ dialog .seatPicker button {
 #speechLevel {
   width: 53%;
   accent-color: var(--green);
+}
+#modes,
+#time {
+  min-height: 44px;
+  padding: 0 10px;
+  gap: 5px;
+  line-height: 1;
+  font-size: var(--caption);
+  white-space: nowrap;
+  border-radius: 14px;
+}
+#modes svg {
+  color: var(--green);
+}
+#modes[data-mode-name="suggest"],
+#modes[data-mode-name="versus"] {
+  background: #414b32;
+  color: #d4efa9;
+}
+#time span,
+#change,
+.grid button {
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  justify-content: center;
+  line-height: 1.2;
+}
+#min,
+#inc {
+  text-align: center;
+  padding-inline: 6px;
+  appearance: textfield;
+}
+#min::-webkit-inner-spin-button,
+#inc::-webkit-inner-spin-button {
+  appearance: none;
+}
+#cloudPanel > summary {
+  display: flex;
+  gap: 10px;
+  color: inherit;
+  min-height: 58px;
+}
+#cloudPanel .avatar {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  background: #51583e;
+  color: #ceeea4;
+  border-radius: 50%;
+}
+#cloudPanel summary span:not(.avatar) {
+  margin-left: auto;
+  font-size: var(--caption);
+  color: var(--muted);
+}
+#cloudPanel summary:after {
+  margin-left: 4px;
+}
+#coach label {
+  margin: 0;
+  min-height: 54px;
+  gap: 8px;
+}
+#coach label input,
+#coach label select {
+  margin-left: auto;
+}
+#coach:has(#hintVoice:checked) label:has(#hintVoice) {
+  color: #b4dd81;
+}
+#topics {
+  background: #383833;
+  border-radius: 14px;
+  padding: 0 12px;
+}
+#topics label {
+  min-height: 46px;
+  font-size: var(--caption);
+}
+.coachActions {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 10px;
+  margin-top: 12px;
+}
+.coachActions button {
+  min-height: 48px;
+}
+.reportReason {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: var(--caption);
+  color: var(--muted);
+  margin: 10px 0;
+}
+.reportReason select {
+  color: #f4f3ef;
+  font-size: var(--caption);
+  flex: 1;
+  min-width: 132px;
+  padding-inline: 8px;
+  min-height: 44px;
+}
+#manualMove #confirmFix {
+  flex: 1;
+}
+@media (max-width: 425px) {
+  header:has(#modes:not([hidden])) .brand {
+    font-size: clamp(17px, 5.5vw, 23px);
+  }
+  #modes,
+  #time {
+    padding: 0 7px;
+    gap: 4px;
+  }
+  #modes svg {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  header:has(#modes:not([hidden])) #time svg {
+    display: none;
+  }
+  #settings {
+    min-width: 40px;
+  }
+  #modes,
+  #time {
+    padding: 0 6px;
+  }
+}
+
+#cloudPanel > summary {
+  justify-content: flex-start;
+}
+#cloudPanel summary:not(:has(span:not(.avatar)))::after {
+  margin-left: auto;
 }

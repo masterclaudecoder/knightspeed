@@ -9,6 +9,19 @@ const { chromium } = require("playwright"),
     const p = await b.newPage({ viewport: { width: 393, height: 852 } });
     p.setDefaultTimeout(5000);
     p.on("pageerror", console.error);
+    await p.addInitScript(() => {
+      window.sent = [];
+      window.KnightCloud = {
+        paired: () => true,
+        post(id, a, d) {
+          sent.push(JSON.parse(d));
+          setTimeout(() => window.ksReply(id, ""), 20);
+        },
+      };
+      localStorage.shareReports = "yes";
+      localStorage.shareBoardClip = "yes";
+      localStorage.shareUIClip = "yes";
+    });
     await p.goto("http://127.0.0.1:3123");
     await p.click("#seats [data-seat=w]");
     await p.evaluate(() => {
@@ -145,12 +158,48 @@ const { chromium } = require("playwright"),
     await p.waitForSelector('#status[data-illegal="true"]');
     assert.equal(await p.textContent("#status"), "Illegal move");
     assert.equal(await p.textContent("#missed"), "Add move");
+    assert(await p.isHidden("#missed"));
     await p.click("#line");
+    assert.equal(await p.inputValue("#reportReason"), "");
+    await p.selectOption("#reportReason", { label: "Wrong squares" });
+    await p.click("#recoverMove");
+    assert.equal(await p.inputValue("#reportReason"), "Wrong squares");
+    await p.click("#close");
+    assert.equal(
+      await p.evaluate(() => sent.filter((x) => x.kind === "compare").length),
+      0,
+    );
+    await p.click("#line");
+    await p.selectOption("#reportReason", { label: "Wrong squares" });
     assert.equal(await p.locator("#setupGrid .unsure").count(), 2);
     assert.match(await p.innerText("#syncHelp"), /cannot play e2 to e5/);
     await p.evaluate(() => draw(6));
     await p.waitForTimeout(700);
     await p.click("#confirmSync");
+    const report = await p.evaluate(async () => {
+      const data = sent.filter((x) => x.kind === "compare").at(-1);
+      const img = new Image();
+      img.src = "data:image/jpeg;base64," + data.photo;
+      await img.decode();
+      return [
+        data.reason,
+        data.media,
+        data.boardConsent,
+        data.uiConsent,
+        img.width,
+        img.height,
+        data.photo.length < 415000,
+      ];
+    });
+    assert.deepEqual(report, [
+      "Wrong squares",
+      "both",
+      true,
+      true,
+      1152,
+      768,
+      true,
+    ]);
     await p.waitForSelector('#status:text("Tracking")');
     assert.equal(await p.locator(".square.last").count(), 0);
     assert.equal(await p.textContent("#clockw"), "10:00");

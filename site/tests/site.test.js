@@ -10,6 +10,7 @@ sql.exec(
     "",
   ),
 );
+sql.exec(readFileSync("drizzle/0001_reason.sql", "utf8"));
 const files = new Map();
 const env = {
   REVIEWER: "owner@example.test",
@@ -103,6 +104,20 @@ test("independent login, signed-in accounts, one-use device, consent, expiry, re
   assert.equal((await report(correction)).status, 403);
   await call("api/device/privacy", phone, { reports: true, photos: false });
   assert.equal((await report(correction)).status, 200);
+  const same = { ...correction, kind: "compare", after: correction.before };
+  assert.equal((await report(same)).status, 400);
+  assert.equal(
+    (await report({ ...same, reason: "unexpected data" })).status,
+    400,
+  );
+  const match = await (
+    await report({ ...same, reason: "Camera shifted" })
+  ).json();
+  assert.equal(
+    sql.prepare("SELECT reason FROM corrections WHERE id=?").get(match.id)
+      .reason,
+    "Camera shifted",
+  );
   const pic = {
     ...correction,
     photo: btoa("\xff\xd8\xff" + "a".repeat(500) + "\xff\xd9"),
@@ -118,6 +133,43 @@ test("independent login, signed-in accounts, one-use device, consent, expiry, re
   assert.equal((await call("api/review", user, { id })).status, 403);
   assert.equal((await call("api/review", admin, { id })).status, 200);
   assert.equal(files.size, 0);
+  const both = {
+    ...pic,
+    media: "both",
+    boardConsent: true,
+    uiConsent: true,
+    photoConsent: false,
+  };
+  assert.equal((await report(both)).status, 403);
+  await call("api/device/privacy", phone, {
+    reports: true,
+    photos: false,
+    uiClip: true,
+  });
+  assert.equal((await report(both)).status, 403);
+  assert.equal((await report(pic)).status, 403);
+  const ui = await (
+    await report({ ...both, media: "ui", boardConsent: false })
+  ).json();
+  assert.ok(ui.id);
+  await call("api/device/privacy", phone, {
+    reports: true,
+    photos: false,
+    boardClip: true,
+    uiClip: true,
+  });
+  assert.equal((await report({ ...both, uiConsent: false })).status, 403);
+  const recording = await (await report(both)).json();
+  assert.equal(
+    sql.prepare("SELECT media FROM corrections WHERE id=?").get(recording.id)
+      .media,
+    "both",
+  );
+  assert.equal((await call("api/image?id=" + recording.id, user)).status, 404);
+  await call("api/review", admin, { id: recording.id });
+  assert.equal((await call("api/image?id=" + recording.id, a)).status, 404);
+  await call("api/device/privacy", phone, { reports: true, photos: true });
+  assert.equal((await report(both)).status, 403);
   const again = await (await report(pic)).json();
   assert.ok(again.id);
   sql.exec("UPDATE corrections SET expires=1 WHERE image IS NOT NULL");

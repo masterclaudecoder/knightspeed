@@ -1,3 +1,4 @@
+import { feedbackField } from "./cloud";
 import { Chess } from "chess.js";
 import { diagram, labels, orient } from "./layout";
 import * as vision from "./vision";
@@ -57,10 +58,12 @@ export function correction(game, cells, recovery, rotateIcon, commit) {
   }
   for (const m of proposal) draft.move(m);
   recovery(
-    "Add missed moves",
+    proposal.length ? "Review move" : "Add move",
     '<div id="manualMove"><div class="row"><strong id="moveSide"></strong><button id="rotateFix" aria-label="Rotate board">' +
       rotateIcon +
-      '</button></div><div id="fixBoard"></div><p id="moveHelp"></p><div id="promotions"></div><div id="staged"></div><div class="row"><button id="backFix">Back</button><button class="primary" id="confirmFix">Confirm</button></div><small>Clock held</small></div>',
+      '</button></div><div id="fixBoard"></div><p id="moveHelp"></p><div id="promotions"></div><div id="staged"></div>' +
+      feedbackField() +
+      '<div class="row"><button id="backFix">Undo</button><button class="primary" id="confirmFix">Save move</button></div></div>',
   );
   if (!get("manualMove")) return;
   function stage(m) {
@@ -87,7 +90,7 @@ export function correction(game, cells, recovery, rotateIcon, commit) {
       : from
         ? "Tap where the " + pieces[draft.get(from).type] + " landed."
         : last
-          ? "Confirm or add the reply."
+          ? "Save this move or add the reply."
           : "Tap the original square.";
     get("staged").innerHTML = history
       .map(
@@ -102,7 +105,10 @@ export function correction(game, cells, recovery, rotateIcon, commit) {
       .join("");
     get("staged").scrollTop = get("staged").scrollHeight;
     get("confirmFix").disabled = !last || !!from;
-    get("backFix").disabled = !last && !from;
+    get("backFix").hidden = !last && !from;
+    get("backFix").textContent = from ? "Deselect" : "Undo";
+    get("confirmFix").textContent =
+      history.length > 1 ? "Save moves" : "Save move";
     get("promotions").replaceChildren();
     for (const m of promotions) {
       const b = document.createElement("button");

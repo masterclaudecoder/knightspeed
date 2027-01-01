@@ -6,19 +6,14 @@ import { moveText, isNatural, setNatural } from "./notation";
 import { GraduationCap, Languages } from "lucide";
 import { request, configure, stopBot } from "./opponent";
 import { previewGrade } from "./sound";
-import {
-  Bot,
-  Lightbulb,
-  UserRound,
-  SlidersHorizontal,
-  UsersRound,
-  Gamepad2,
-} from "lucide";
-import { capture, cloudPanel } from "./cloud";
+import { Bot, Lightbulb, UsersRound, Gamepad2 } from "lucide";
+import { recordMoment, clearMoments } from "./moments";
+import { capture, cloudPanel, clipMode } from "./cloud";
 import { enter, switchPage as transition } from "./motion";
 import { gameList } from "./history";
 import { gradeOrder, trail } from "./trails";
 import {
+  idea,
   boardReview,
   recaps,
   inspectMove,
@@ -28,6 +23,7 @@ import {
 import { checkingSound, moveSound, invalidate, soundPanel } from "./sound";
 import { logSettings, trace, recording } from "./log";
 import { undoInstructions } from "./undo";
+import { feedbackField } from "./cloud";
 import { correction, pairFor } from "./correction";
 import {
   standard,
@@ -150,6 +146,7 @@ let minutes = read("minutes", 10),
   warning = "",
   archives = read("archives", []),
   view = null,
+  lastReview = null,
   toastTimer,
   paused = false;
 let mySide = null;
@@ -158,11 +155,18 @@ let opponent = null,
   thinking = "",
   mode = "standard";
 const computer = () => opponent && game.turn() === opponent.color && !result();
+const coach = {
+  ...{ side: "both", play: false, best: true, why: true },
+  ...read("coach", {}),
+};
+let voicedPlay = "";
 function guidePlayer() {
   const fen = game.fen();
   const key =
-    !result() && (computer() || mode === "suggest")
-      ? mode + " " + fen + " " + edition
+    !result() &&
+    (computer() ||
+      (mode === "suggest" && (coach.side === "both" || game.turn() === mySide)))
+      ? mode + " " + fen + " " + edition + " " + depthFor("liveDepth")
       : "";
   if (thinking !== key) {
     stopBot();
@@ -177,8 +181,16 @@ function guidePlayer() {
           if (result()) return;
         }
         guideMove = move;
-        if (!tab && !dlg.open)
-          sayGame((computer() ? "Play " : "Suggestion. ") + spokenMove(move));
+        if (!tab && !dlg.open) {
+          if (computer()) sayGame("Play " + spokenMove(move));
+          else {
+            const lines = [voicedPlay];
+            if (coach.best) lines.push("Suggestion. " + spokenMove(move));
+            if (coach.why) lines.push(idea(move));
+            sayGame(lines.filter(Boolean).join(". "));
+          }
+        }
+        voicedPlay = "";
         render();
       };
       if (computer())
@@ -188,6 +200,8 @@ function guidePlayer() {
           if (key !== thinking || game.fen() !== fen) return;
           if (v?.best) accept(new Chess(fen).move(v.best));
           else {
+            if (!tab && !dlg.open && voicedPlay) sayGame(voicedPlay);
+            voicedPlay = "";
             id("guide").textContent = "Retry hint";
             id("guide").onclick = () => {
               thinking = "";
@@ -263,6 +277,7 @@ function save() {
   );
 }
 function applyMode(next, bot = null) {
+  voicedPlay = "";
   stopBot();
   thinking = "";
   guideMove = null;
@@ -270,6 +285,7 @@ function applyMode(next, bot = null) {
   mode = bot ? "versus" : next === "suggest" ? "suggest" : "standard";
 }
 function load(data) {
+  clearMoments();
   stopVoice();
   applyMode(data?.mode, data?.opponent);
   mySide = opponent
@@ -428,6 +444,36 @@ function start() {
   render();
 }
 setInterval(tick, 100);
+// Only sample the live game. Exclude sheets, account, other tabs and background.
+setInterval(() => {
+  if (
+    document.hidden ||
+    tab ||
+    !live ||
+    !vision.tracking() ||
+    !vision.active() ||
+    result()
+  )
+    return clearMoments();
+  if (dlg.open) return;
+  try {
+    recordMoment(clipMode(), vision.momentView, () => {
+      const last = rows.at(-1);
+      return {
+        turn: names[game.turn()],
+        white: clock(times.w),
+        black: clock(times.b),
+        status: id("status").textContent,
+        last: last?.san,
+        grade: last?.a?.grade,
+        line: warning || (!id("guide").hidden ? id("guide").textContent : ""),
+        action: !id("sync").hidden ? "Compare" : id("missed").textContent,
+      };
+    });
+  } catch {
+    clearMoments();
+  }
+}, 333);
 setInterval(() => {
   if (running) save();
 }, 1000);
@@ -620,7 +666,14 @@ function play(from, to, promotion) {
   render();
   acknowledge();
   grade(m, r, moveSound());
-  if (!tab && !dlg.open) sayGame(result() || spokenMove(m));
+  voicedPlay = "";
+  if (!tab && !dlg.open) {
+    if (mode !== "suggest" || result()) sayGame(result() || spokenMove(m));
+    else if (coach.play) {
+      if (thinking && (coach.best || coach.why)) voicedPlay = spokenMove(m);
+      else sayGame(spokenMove(m));
+    }
+  }
   if (result()) deepReview(rows, startFen);
 }
 function tap(s) {
@@ -712,7 +765,25 @@ function player(c) {
   );
 }
 function render() {
-  id("time").innerHTML = icon(Timer, 19) + minutes + " + " + inc;
+  const modesButton = id("modes");
+  modesButton.hidden = !!tab;
+  if (modesButton.dataset.modeName !== mode) {
+    modesButton.dataset.modeName = mode;
+    modesButton.innerHTML =
+      icon(
+        mode === "suggest" ? Lightbulb : mode === "versus" ? Bot : Gamepad2,
+        18,
+      ) +
+      "<span>" +
+      (mode === "standard"
+        ? "Modes"
+        : mode === "suggest"
+          ? "Suggest"
+          : "Versus") +
+      "</span>";
+  }
+  id("time").innerHTML =
+    icon(Timer, 18) + "<span>" + minutes + " + " + inc + "</span>";
   for (const [el, c] of [
     [id("top"), flip ? "w" : "b"],
     [id("bottom"), flip ? "b" : "w"],
@@ -976,9 +1047,10 @@ function show(i, practice = null) {
     .forEach(
       (b, j) =>
         (b.onclick = () => {
-          if (j === selectedTab && !view && j > 0) return;
+          if (j === selectedTab && j > 0) return;
           switchPage(j > selectedTab ? 1 : -1, () => {
-            view = null;
+            // An archived game is a review choice, never a live board.
+            view = j === 2 ? reviewArchive() : null;
             menu(false);
             scanMenu(false);
             if (j < 2) live = j === 0;
@@ -1089,6 +1161,7 @@ id("undo").onclick = () => {
     "Undo " + moveText(move, true) + "?",
     diagram(before, changed) +
       undoInstructions(move) +
+      feedbackField() +
       '<small id="undoState" role="status">Restore marked pieces.</small><button class="primary" id="confirmUndo" disabled>Continue</button><button id="verifyUndo" hidden>Verify manually</button>',
   );
   if (!dlg.open) return;
@@ -1104,6 +1177,7 @@ id("undo").onclick = () => {
     button.disabled = !ready;
     manual.hidden =
       verifying || state !== "check" || performance.now() - since < 1800;
+    button.hidden = !manual.hidden;
     const message =
       state === "match"
         ? "Board matches"
@@ -1113,7 +1187,8 @@ id("undo").onclick = () => {
             ? "Check marked squares."
             : "Restore marked pieces.";
     if (status.textContent !== message) status.textContent = message;
-    const label = verifying ? "Continue" : "Continue";
+    const label =
+      verifying && state === "check" ? "I restored the pieces" : "Continue";
     if (button.textContent !== label) button.textContent = label;
     return ready;
   }
@@ -1125,9 +1200,10 @@ id("undo").onclick = () => {
   };
   button.onclick = () => {
     if (!update() || !vision.start()) return;
+    const reason = correctionReason("undo");
     dlg.close();
     undoMove(true);
-    reportUndo?.(labels(game.board()));
+    reportUndo?.(labels(game.board()), reason);
     paused = wasPaused;
     if (resume) start();
     else render();
@@ -1145,13 +1221,13 @@ id("line").onclick = () => {
   if (!result() && warning && vision.tracking()) return id("sync").click();
   if (result()) return switchPage(1, () => show(1));
   if (!rows.length) {
-    id("settings").click();
-    $(".settingsTabs button:nth-child(2)").click();
+    id("modes").click();
     return;
   }
   inspectMove(rows, startFen, rows.length - 1, modal, icon, mark);
 };
 function closeFeed() {
+  clearMoments();
   clearTimeout(acceptedTimer);
   acceptedUntil = 0;
   vision.stop();
@@ -1330,6 +1406,7 @@ function cameraControls() {
       notice,
     );
   id("sync").hidden =
+    !!hint ||
     !locked ||
     !!result() ||
     ![
@@ -1339,6 +1416,7 @@ function cameraControls() {
       "Check position",
       "Check alignment",
     ].includes(notice);
+  if (!id("sync").hidden) id("missed").hidden = true;
   if (!id("sync").firstElementChild)
     id("sync").innerHTML = icon(RefreshCw, 15) + "Compare";
   const hide = !on || locked || !!result();
@@ -1561,14 +1639,22 @@ function recordCameraMoves(moves) {
     if (moves.length > 1) undoReferences.delete(rows.at(-1));
   }
 }
-id("missed").onclick = () => {
-  const report = capture(
-    "missed",
-    labels(game.board()),
-    vision.currentView,
-    trackingMode,
-    toast,
-  );
+function correctionReason(kind) {
+  const reason = id("reportReason")?.value;
+  if (reason && recording) trace("correction", { kind, reason });
+  return reason || undefined;
+}
+id("missed").onclick = () => addCameraMove();
+function addCameraMove(preset = "", pending) {
+  const report =
+    pending ||
+    capture(
+      "missed",
+      labels(game.board()),
+      vision.currentView,
+      trackingMode,
+      toast,
+    );
   correction(game, diagnosis?.cells, recovery, icon(RotateCw, 18), (moves) => {
     if (
       opponent &&
@@ -1579,19 +1665,31 @@ id("missed").onclick = () => {
     }
     if (!vision.tracking() || result() || !moves.length || !vision.start())
       return false;
+    const reason = correctionReason("missed");
     dlg.close();
     recordCameraMoves(moves);
-    report?.(labels(game.board()));
+    report?.(labels(game.board()), reason);
     return true;
   });
-};
+  if (id("reportReason")) id("reportReason").value = preset;
+}
 id("sync").onclick = () => {
+  const shot = vision.currentView();
+  const report = capture(
+    "compare",
+    labels(game.board()),
+    () => shot,
+    trackingMode,
+    toast,
+  );
   recovery(
     "Compare boards",
     diagram(labels(game.board()), diagnosis?.cells) +
       '<p id="syncHelp">Clock held. ' +
       (diagnosis?.detail || "Restore this position or enter a missed move.") +
-      '</p><button id="recoverMove">' +
+      "</p>" +
+      feedbackField() +
+      '<button id="recoverMove">' +
       icon(Pencil, 17) +
       'Add move</button><button id="confirmSync" class="primary">' +
       icon(Check, 19) +
@@ -1599,13 +1697,15 @@ id("sync").onclick = () => {
   );
   if (!dlg.open) return;
   orient();
-  compare(vision.currentView(), "Recorded", vision.orientation());
-  id("recoverMove").onclick = id("missed").onclick;
+  compare(shot, "Recorded", vision.orientation());
+  id("recoverMove").onclick = () =>
+    addCameraMove(id("reportReason").value, report);
   id("confirmSync").onclick = () => {
     if (!vision.start()) {
       id("syncHelp").textContent = "Hold steady and retry.";
       return;
     }
+    report?.(labels(game.board()), correctionReason("compare"));
     warning = "";
     dlg.close();
     render();
@@ -1706,7 +1806,7 @@ function archive(finished = false) {
 }
 const modes = [
   ["standard", "Standard", UsersRound, "Two players without hints"],
-  ["suggest", "Suggest", Lightbulb, "Best moves for both sides"],
+  ["suggest", "Suggest", Lightbulb, "Live hints and optional coaching"],
   ["versus", "Versus", Bot, "Play against the computer"],
 ];
 function modeCards(fresh) {
@@ -1756,10 +1856,104 @@ function changeMode(next, fresh, bot, seat) {
     render();
   }
 }
+function setEdition(value) {
+  if (value === edition) return;
+  const job = deepJob;
+  cancelReview();
+  switchEngine(value);
+  if (job) deepReview(job.list, job.fen);
+  if (tab === 1) review();
+}
+function suggestOptions(fresh) {
+  const choose = fresh || !rows.length || !mySide;
+  let seat = fresh ? null : mySide;
+  modal(
+    "Suggest options",
+    '<div id="coach">' +
+      (choose
+        ? '<div class="seatPicker">' + sideOptions(seat) + "</div>"
+        : "") +
+      '<label>Show hints<select id="hintSide"><option value="both">Both sides</option><option value="mine">My moves</option></select></label>' +
+      '<label>Stockfish 19<select id="hintEdition"><option>Lite</option><option>Standard</option></select></label>' +
+      '<label>Live depth<select id="hintDepth">' +
+      depths.liveDepth
+        .map(
+          (d) =>
+            '<option value="' +
+            d +
+            '">' +
+            d +
+            (d === 6 ? " (fast)" : d === 12 ? " (deep)" : "") +
+            "</option>",
+        )
+        .join("") +
+      "</select></label>" +
+      "<label>" +
+      icon(AudioLines, 20) +
+      'Instructor voice<input id="hintVoice" type="checkbox"></label>' +
+      '<div id="topics">' +
+      [
+        ["play", "Moves played"],
+        ["best", "Suggested moves"],
+        ["why", "Reasons for suggestions"],
+      ]
+        .map(
+          ([key, title]) =>
+            "<label>" +
+            title +
+            '<input type="checkbox" id="say_' +
+            key +
+            '"></label>',
+        )
+        .join("") +
+      "</div></div>" +
+      '<div class="coachActions"><button id="backModes">Back</button><button class="primary" id="startHints">' +
+      (fresh ? "Start game" : "Apply") +
+      "</button></div>",
+  );
+  id("hintSide").value = coach.side;
+  id("hintEdition").value = edition;
+  id("hintDepth").value = depthFor("liveDepth");
+  const voice = id("hintVoice"),
+    start = id("startHints");
+  voice.checked = localStorage.getItem("speech.games") === "yes";
+  const update = () => {
+    id("topics").hidden = !voice.checked;
+    start.disabled =
+      !seat || (voice.checked && !id("topics").querySelector("input:checked"));
+    if (!seat) start.textContent = "Pick a side";
+    else if (voice.checked && !id("topics").querySelector("input:checked"))
+      start.textContent = "Pick a topic";
+    else start.textContent = fresh ? "Start game" : "Apply";
+  };
+  const topics = ["play", "best", "why"];
+  for (const k of topics) id("say_" + k).checked = coach[k];
+  id("coach").onchange = update;
+  const seats = dlg.querySelectorAll("[data-seat]");
+  for (const b of seats)
+    b.onclick = () => {
+      seat = b.dataset.seat;
+      for (const option of seats)
+        option.setAttribute("aria-pressed", option === b);
+      update();
+    };
+  update();
+  id("backModes").onclick = () => (fresh ? newGame() : id("modes").click());
+  start.onclick = () => {
+    for (const k of topics) coach[k] = id("say_" + k).checked;
+    coach.side = id("hintSide").value;
+    localStorage.setItem("coach", JSON.stringify(coach));
+    localStorage.setItem("speech.games", voice.checked ? "yes" : "no");
+    localStorage.setItem("liveDepth", id("hintDepth").value);
+    setEdition(id("hintEdition").value);
+    changeMode("suggest", fresh, null, seat);
+  };
+}
 function bindModes(fresh) {
   for (const button of dlg.querySelectorAll("[data-mode]")) {
     const next = button.dataset.mode;
     button.onclick = () => {
+      if (next === "suggest") return suggestOptions(fresh);
       if (next !== "versus") {
         if (fresh || (!rows.length && !mySide)) {
           modal(
@@ -1858,13 +2052,7 @@ id("settings").onclick = () => {
   };
   const engineSelect = id("edition");
   engineSelect.value = edition;
-  engineSelect.onchange = () => {
-    const job = deepJob;
-    cancelReview();
-    switchEngine(engineSelect.value);
-    if (job) deepReview(job.list, job.fen);
-    if (tab === 1) review();
-  };
+  engineSelect.onchange = () => setEdition(engineSelect.value);
   for (const [key, label] of [
     ["liveDepth", "Live depth"],
     ["reviewDepth", "Review depth"],
@@ -1965,61 +2153,40 @@ id("settings").onclick = () => {
     end.onclick = endGame;
     top.after(end);
   }
-  settingsTabs(top);
+  settingsPage(top);
   id("change").onclick = () => id("time").click();
   id("new").onclick = newGame;
 };
-function settingsTabs(top) {
-  const tabs = document.createElement("div");
-  tabs.className = "settingsTabs";
-  tabs.innerHTML = [
-    ["Game", SlidersHorizontal],
-    ["Modes", Gamepad2],
-    ["Account", UserRound],
-  ]
-    .map(([t, g]) => "<button>" + icon(g, 17) + t + "</button>")
-    .join("");
-  const gamePage = document.createElement("section"),
-    account = document.createElement("section"),
-    bot = document.createElement("section");
-  gamePage.append(...[...dlg.children].slice(1));
-  account.append(gamePage.querySelector("#cloudPanel"));
-  bot.innerHTML =
+id("modes").onclick = () => {
+  modal(
+    "Game modes",
     modeCards(false) +
-    '<small class="modeHint">' +
-    (result()
-      ? "Versus starts a new game."
-      : "Switch modes without resetting the board.") +
-    "</small>";
-  dlg.append(tabs, gamePage, bot, account);
+      '<small class="modeHint">' +
+      (result()
+        ? "Versus starts a new game."
+        : "Your position and clocks stay in place.") +
+      "</small>",
+  );
   bindModes(false);
-  const pages = [gamePage, bot, account];
-  function select(i) {
-    pages.forEach((p, j) => {
-      p.hidden = i !== j;
-      tabs.children[j].setAttribute("aria-selected", i === j);
+};
+function settingsPage(top) {
+  const page = document.createElement("section");
+  page.id = "preferences";
+  page.append(...[...dlg.children].slice(1));
+  dlg.append(page);
+  top.before(id("cloudPanel"));
+  for (const d of page.querySelectorAll("details")) {
+    d.addEventListener("toggle", () => {
+      if (!d.open) return;
+      for (const other of page.querySelectorAll("details"))
+        if (other !== d) other.open = false;
+      for (const el of [...d.children].slice(1)) enter(el, 1, 6);
+      if (
+        d.getBoundingClientRect().bottom > page.getBoundingClientRect().bottom
+      )
+        page.scrollTo({ top: d.offsetTop - 4, behavior: "smooth" });
     });
-    if (i === 2) id("cloudPanel").open = true;
-    pages[i].scrollTop = 0;
-    enter(pages[i], 1, 8);
   }
-  pages.forEach((p, i) => {
-    tabs.children[i].onclick = () => select(i);
-    p.querySelectorAll("details").forEach((d) =>
-      d.addEventListener("toggle", () => {
-        if (!d.open) return;
-        for (const other of p.querySelectorAll("details"))
-          if (other !== d) other.open = false;
-        for (const el of [...d.children].slice(1)) enter(el, 1, 6);
-        if (
-          !p.hidden &&
-          d.getBoundingClientRect().bottom > p.getBoundingClientRect().bottom
-        )
-          p.scrollTo({ top: d.offsetTop - 4, behavior: "smooth" });
-      }),
-    );
-  });
-  select(0);
 }
 id("time").onclick = () => {
   modal(
@@ -2085,7 +2252,19 @@ id("time").onclick = () => {
     load({ mode, opponent, mySide: rows.length ? null : mySide });
   };
 };
+function reviewArchive() {
+  if (
+    lastReview?.current === rows &&
+    lastReview.tail === rows.at(-1) &&
+    archives.includes(lastReview.archive)
+  )
+    return lastReview.archive;
+  return null;
+}
 function review() {
+  lastReview = view
+    ? { archive: view, current: rows, tail: rows.at(-1) }
+    : null;
   const list = view?.rows || rows;
   if (!list.length) {
     id("review").innerHTML =
@@ -2121,6 +2300,14 @@ function review() {
     mark,
     modal,
     title: view ? view.date : "Analysis",
+    returnCurrent:
+      view && rows.length
+        ? () =>
+            switchPage(-1, () => {
+              view = null;
+              show(1);
+            })
+        : null,
     practice: personalCount({
       games: () => [view || { rows, mySide, opponent }],
     })

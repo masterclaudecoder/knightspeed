@@ -1451,3 +1451,10 @@ export function currentView() {
     ? snapshot(rotate(grid, turn))
     : null;
 }
+
+// Read only during this call, without copying or retaining the camera frame.
+export function momentView() {
+  return grid && !misses && feed && baseline
+    ? { map: rotate(grid, turn), photo: buf }
+    : null;
+}

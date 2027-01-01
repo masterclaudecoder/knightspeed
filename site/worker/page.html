@@ -26,15 +26,20 @@
         <a class="brand" href="#home" aria-label="Knightspeed home"
           ><!--logo-->Knightspeed</a
         >
-        <nav id="nav" aria-label="Main">
-          <a href="#setup">Camera setup</a><a href="#replays">Replays</a
-          ><a href="#changes">Changelog</a>
-        </nav>
+        <a id="dashboard" href="#replays">Dashboard</a>
         <div class="actions">
           <a class="btn primary" href="/get" id="download">Download APK</a>
-          <button id="account" aria-label="Sign in">Sign in</button>
+          <button id="account" aria-label="Account">Account</button>
+          <button
+            id="menuToggle"
+            aria-label="Menu"
+            aria-expanded="false"
+            aria-controls="menu"
+          ></button>
+          <div id="menu" hidden></div>
         </div>
       </div>
+      <nav id="nav" aria-label="Dashboard" hidden></nav>
     </header>
     <main id="main">
       <section class="hero" aria-labelledby="headline">
@@ -48,8 +53,11 @@
           />
         </div>
         <div class="intro">
-          <h1 id="headline">Track moves<br /><em>on your board.</em></h1>
-          <p>Automatic clocks and offline Stockfish 19 analysis.</p>
+          <h1 id="headline">Your board.<br /><em>Instant replay.</em></h1>
+          <p>
+            Your camera tracks moves and switches clocks. Review the game
+            offline with Stockfish&nbsp;19.
+          </p>
           <a href="/get" class="btn primary install">
             <svg
               width="23"
@@ -74,64 +82,46 @@
           >
         </div>
       </section>
-      <section class="guide" id="setup" aria-labelledby="guide-title">
-        <div class="directions">
-          <h2 id="guide-title">Set up your camera</h2>
-          <p>Tap the corner nearest your phone.</p>
-          <p id="pawnTip" aria-live="polite">
-            Raise the stand until you can see the bases of the far pawns.
-          </p>
-        </div>
-        <div class="placement" hidden>
-          <div
-            class="board"
-            id="placementBoard"
-            role="img"
-            aria-label="Starting position"
-          ></div>
-          <div
-            class="corners"
-            role="group"
-            aria-label="Corner nearest your phone"
-          >
-            <button type="button" aria-pressed="true" data-corner="a8">
-              a8
+      <section id="tour" aria-labelledby="tourTitle">
+        <div class="tourCopy">
+          <h2 id="tourTitle">Find the move<br />you missed.</h2>
+          <div id="tourSteps">
+            <button aria-pressed="true" data-shot="review">
+              <span>See the turning point</span
+              ><small
+                >Explore the reply you missed and play the stronger line.</small
+              >
             </button>
-            <button type="button" aria-pressed="false" data-corner="h8">
-              h8
+            <button aria-pressed="false" data-shot="training">
+              <span>Train on your mistakes</span
+              ><small
+                >Try the same position again with a hint from your
+                instructor.</small
+              >
             </button>
-            <button type="button" aria-pressed="false" data-corner="a1">
-              a1
-            </button>
-            <button type="button" aria-pressed="false" data-corner="h1">
-              h1
+            <button aria-pressed="false" data-shot="opening">
+              <span>Go beyond the first move</span
+              ><small
+                >Learn why a line works and what to do when your opponent
+                deviates.</small
+              >
             </button>
           </div>
         </div>
-        <div class="playHelp">
-          <p>
-            Match all four corners, then tap
-            <strong>Track</strong>.
-          </p>
-          <details>
-            <summary>Missed a move?</summary>
-            <p>
-              Let the grid settle, then tap <strong>Compare</strong> to add the
-              move.
-            </p>
-          </details>
-          <details>
-            <summary>Save a replay</summary>
-            <p>
-              In Settings, sign in under <a href="#account">Account</a> and
-              select <strong>Save replay online</strong>.
-            </p>
-          </details>
+        <div class="showroom">
+          <img
+            id="product"
+            src="/review.png"
+            width="344"
+            height="746"
+            loading="lazy"
+            alt="Knightspeed analysis showing a queen response to a knight move"
+          />
         </div>
       </section>
     </main>
     <footer>
-      <span>Knightspeed 3.6.1</span><a href="#privacy">Privacy</a
+      <span>Knightspeed 4.0</span><a href="#privacy">Privacy</a
       ><a href="/source" download>Source</a><a href="/licenses">Licenses</a>
     </footer>
     <dialog id="modal"></dialog>
