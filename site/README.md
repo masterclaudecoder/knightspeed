@@ -18,7 +18,7 @@ Before a UI change, check [DESIGN.md](DESIGN.md). Run npm run build before npm t
 
 The default download supports resuming and byte ranges. The single-connection link at `/download/single` returns the complete APK even if a download manager tries to split it. An interrupted single-connection transfer must restart. Both routes serve the identical current file from object storage with its exact byte length and SHA-256 ETag.
 
-Both install buttons point to `/get`. The Worker checks the GitHub release for the version in the current APK metadata without forwarding user credentials. The asset must match its expected URL, size and SHA-256 digest. If unavailable, the button goes to the first-party APK. Successful checks are reused for five minutes. The backup download always uses the single-stream route. Publish the release with tag v4.0 and filename Knightspeed-4.0.apk. Upload the identical signed APK and corresponding source to Sites.
+Both install buttons point to `/get`. For the verified 4.0 release, the Worker matches the exact SHA-256, size and version before using the public GitHub URL. The backup link remains available. For other builds the Worker checks the GitHub release for the version in the current APK metadata without forwarding user credentials. The asset must match its expected URL, size and SHA-256 digest. If unavailable, the button goes to the first-party APK. Successful checks are reused for five minutes. The backup download always uses the single-stream route. Publish the release with tag v4.0 and filename Knightspeed-4.0.apk. Upload the identical signed APK and corresponding source to Sites.
 
 ## Android sign-in
 

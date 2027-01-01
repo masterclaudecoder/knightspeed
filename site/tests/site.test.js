@@ -378,3 +378,30 @@ test("Guest consent, no photos, no linking and scheduled expiry", async () => {
   await call("api/expire", {}, {});
   assert.equal(count(), 0);
 });
+test("Known public 4.0 APK gets the fast link only for the verified file", async (t) => {
+  const original = env.BUCKET;
+  const item = {
+    size: 156404285,
+    customMetadata: {
+      version: "4.0",
+      id: "4186d0cf5ff7c4cf620ff198026e540ed88949e22313824e930f84b62b78bf13",
+    },
+  };
+  env.BUCKET = { head: async () => item };
+  t.mock.method(globalThis, "fetch", async () => {
+    throw Error("offline");
+  });
+  try {
+    assert.equal(
+      (await call("get")).headers.get("location"),
+      "https://github.com/masterclaudecoder/knightspeed/releases/download/v4.0/Knightspeed-4.0.apk",
+    );
+    item.size--;
+    assert.equal((await call("get")).headers.get("location"), "/download");
+    item.size++;
+    item.customMetadata.id = "b".repeat(64);
+    assert.equal((await call("get")).headers.get("location"), "/download");
+  } finally {
+    env.BUCKET = original;
+  }
+});

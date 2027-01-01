@@ -30,7 +30,7 @@ Compare a move from your game with the solution while the board stays in place. 
 
 ## Project
 
-The Android app is in android/ (b39c251), and the Sites Worker is in site/ (a54553a). Each folder has its own setup instructions. Application signing keys, passwords, production data and site secrets are excluded.
+The Android app is in android/ (b39c251), and the Sites Worker is in site/ (6b5c638). Each folder has its own setup instructions. Application signing keys, passwords, production data and site secrets are excluded.
 
 The live site is https://knightspeed.carefulwasp1.chatgpt.site. The install buttons prefer the matching GitHub release when it is public. Sites also hosts a copy of the current Android release and corresponding source.
 
