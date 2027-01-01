@@ -289,7 +289,7 @@ export function inspectMove(
       icon(ChevronLeft, 18) +
       "</button><span>" +
       (index + 1) +
-      " / " +
+      " of " +
       list.length +
       '</span><button id="next" aria-label="Next move">' +
       icon(ChevronRight, 18) +

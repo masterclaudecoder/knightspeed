@@ -1,4 +1,4 @@
-# Knightspeed 3.1
+# Knightspeed 3.1.1
 
 Android 8 or later with an up-to-date Android System WebView. The APK is signed with a local development key. No account or network is required. Games stay on the device unless you explicitly save a replay. Clearing app storage removes local copies.
 

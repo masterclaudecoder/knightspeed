@@ -26,6 +26,7 @@ async function page(me, hash = "") {
   const fetch = async (p, opts) => {
     if (p === "/api/delete-game")
       me.games = me.games.filter((g) => g.id !== JSON.parse(opts.body).id);
+    if (p === "/api/release") return Response.json({ size: 80947028 });
     return Response.json(p === "/api/me" ? me : []);
   };
   vm.runInNewContext(await (await asset("ui.js")).text(), {
@@ -51,9 +52,9 @@ async function page(me, hash = "") {
 }
 test("Public download and setup guide render before authentication", async () => {
   const html = await (await asset("")).text();
-  assert.match(html, /Your board,/);
+  assert.match(html, /Track moves/);
   assert.match(html, /Download for Android/);
-  assert.match(html, /Where should I put my phone/);
+  assert.match(html, /Set up your camera/);
   const img = await asset("knight.webp");
   assert.equal(img.headers.get("content-type"), "image/webp");
   assert.equal(
@@ -66,6 +67,25 @@ test("Public download and setup guide render before authentication", async () =>
   );
   const { go, $ } = await page({ signedIn: false });
   assert.equal($(".install").getAttribute("href"), "/download");
+  assert.equal($(".fileSize").textContent, "77.2 MiB");
+  go("#setup");
+  for (const [corner, targets] of Object.entries({
+    a8: ["g2", "h2"],
+    h8: ["a2", "b2"],
+    a1: ["g7", "h7"],
+    h1: ["a7", "b7"],
+  })) {
+    $('[data-corner="' + corner + '"]').onclick();
+    assert.equal($(".corners [aria-pressed=true]").dataset.corner, corner);
+    assert.deepEqual(
+      Array.from(
+        $("#placementBoard").querySelectorAll(".last"),
+        (t) => t.title,
+      ),
+      targets,
+    );
+    assert.ok($("#pawnTip").textContent.includes(targets.join(" and ")));
+  }
   go("#replays");
   assert.ok($("#sign"));
   assert.equal($("#position"), null);

@@ -2,7 +2,7 @@
 
 Run npm ci, npm run build and npm test with Node 24. This Sites Worker uses D1 DB for records, R2 BUCKET for temporary photos and release files. The deployed manifest enables the owner review tools. The public website uses independent player accounts or optional Sites authentication. ChatGPT owner sign-in is required for the review inbox. Switch accounts by signing out first. The verified reviewer email is checked on the server.
 
-Configure three runtime secrets through Sites. REVIEWER is the Site owner's verified email. AUTH_PEPPER is used in local password verification and must remain stable. RELEASE_KEY is a separate publishing credential. Never put these in the Android app or client JS. For future releases rotate RELEASE_KEY through Sites as needed. Upload the current APK and corresponding source in 4 MiB parts with the matching release id, verify both downloads and retain only the current release.
+Configure three runtime secrets through Sites. REVIEWER is the Site owner's verified email. AUTH_PEPPER is used in local password verification and must remain stable. RELEASE_KEY is a separate publishing credential. Never put these in the Android app or client JS. For future releases rotate RELEASE_KEY through Sites as needed. The publishing endpoint assembles and verifies each file once. Downloads read a single stored object and support byte ranges. Upload the current APK and corresponding source in 4 MiB parts with the matching release id, verify both downloads and retain only the current release.
 
 ## Automated cleanup
 

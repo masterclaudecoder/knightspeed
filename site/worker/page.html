@@ -27,7 +27,7 @@
           ><!--logo-->Knightspeed</a
         >
         <nav id="nav" aria-label="Main">
-          <a href="#replays">Replays</a><a href="#reports">Corrections</a
+          <a href="#setup">Camera setup</a><a href="#replays">Replays</a
           ><a href="#changes">Changelog</a>
         </nav>
         <div class="actions">
@@ -48,23 +48,12 @@
             height="1024"
             fetchpriority="high"
           />
-          <svg
-            viewBox="0 0 1536 1024"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="4"
-            stroke-linecap="round"
-          >
-            <path
-              d="M748 211v-52q0-16 16-16h52 M1103 143h52q16 0 16 16v52 M1171 759v52q0 16-16 16h-52 M816 827h-52q-16 0-16-16v-52"
-            />
-          </svg>
         </div>
         <div class="intro">
-          <h1 id="headline">Your board,<br />on replay.</h1>
+          <h1 id="headline">Track moves<br />on your board.</h1>
           <p>
-            Point your Android camera at the chessboard. Knightspeed tracks
-            moves, switches the clocks and lets you review the game with
+            Point your Android camera at the chessboard. Knightspeed switches
+            clocks as you play and saves your moves for offline analysis with
             Stockfish 19.
           </p>
           <a href="/download" class="btn primary install" download>
@@ -82,54 +71,76 @@
               <path d="M12 3v12m-5-5 5 5 5-5M4 16v3q0 2 2 2h12q2 0 2-2v-3" />
             </svg>
             Download for Android
+            <span class="fileSize" hidden></span>
           </a>
-          <small
-            >APK 3.1 <span>/</span> Android 8+ <span>/</span> Works
-            offline</small
-          >
+          <small>Requires Android 8 or later</small>
         </div>
       </section>
-      <section class="guide" aria-labelledby="guide-title">
-        <h2 id="guide-title">Your first game</h2>
-        <div>
+      <section class="guide" id="setup" aria-labelledby="guide-title">
+        <div class="directions">
+          <h2 id="guide-title">Set up your camera</h2>
+          <p>
+            Keep all four corners in view. Choose the corner closest to your
+            phone.
+          </p>
+          <p id="pawnTip" aria-live="polite">
+            Raise the stand until you can see the bases of the far pawns.
+          </p>
+        </div>
+        <div class="placement" hidden>
+          <div
+            class="board"
+            id="placementBoard"
+            role="img"
+            aria-label="Starting position"
+          ></div>
+          <div
+            class="corners"
+            role="group"
+            aria-label="Corner nearest your phone"
+          >
+            <button type="button" aria-pressed="true" data-corner="a8">
+              a8
+            </button>
+            <button type="button" aria-pressed="false" data-corner="h8">
+              h8
+            </button>
+            <button type="button" aria-pressed="false" data-corner="a1">
+              a1
+            </button>
+            <button type="button" aria-pressed="false" data-corner="h1">
+              h1
+            </button>
+          </div>
+        </div>
+        <div class="playHelp">
+          <p>
+            In Camera, match the corner labels to your board, then tap
+            <strong>Track</strong>.
+          </p>
           <details>
-            <summary>Where should I put my phone?</summary>
+            <summary>If the stand shifts or a move is missed</summary>
             <p>
-              Use a stand above one corner. Keep all four corners in view and
-              check that the far pawns are visible. Move the board away from
-              glare.
+              Wait for the grid to settle. If you see
+              <strong>Move unclear</strong>, tap <strong>Compare</strong> to
+              check the position and add the missed move.
             </p>
           </details>
           <details>
-            <summary>How do I start tracking?</summary>
-            <p>
-              Set up the starting position. Open Camera and check that the
-              corner labels match your board. Tap Track, then play. If the stand
-              shifts, wait for the grid to settle.
-            </p>
-          </details>
-          <details>
-            <summary>Can I play without an account?</summary>
-            <p>
-              Yes. Both clocks, move tracking and Stockfish run on your phone.
-              Correction reports and board photos are off by default.
-              <a href="#privacy">Privacy settings</a>
-            </p>
-          </details>
-          <details>
-            <summary>How do I replay a game here?</summary>
+            <summary>Replay a game on this site</summary>
             <p>
               <a href="#account">Get a pairing code</a> and enter it under
-              Settings, Account &amp; privacy on Android. Open a game and choose
-              Save replay online in the same settings. Only the moves, starting
-              position and clock details are saved.
+              <strong>Account &amp; privacy</strong> in Android app settings.
+              Open a game and choose <strong>Save replay online</strong> in the
+              same settings. Only the moves, starting position and clock details
+              are saved.
             </p>
           </details>
         </div>
       </section>
     </main>
     <footer>
-      <span>Knightspeed 3.1</span><a href="#privacy">Privacy</a
+      <span>Knightspeed 3.1.1</span><a href="#privacy">Privacy</a
       ><a href="/source" download>Source</a><a href="/licenses">Licenses</a>
     </footer>
     <dialog id="modal"></dialog>

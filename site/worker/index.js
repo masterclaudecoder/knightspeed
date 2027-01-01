@@ -88,7 +88,7 @@ async function mcp(r, e) {
   if (v.method === "initialize")
     return rpc({
       protocolVersion: v.params.protocolVersion,
-      serverInfo: { name: "Knightspeed", version: "3.1" },
+      serverInfo: { name: "Knightspeed", version: "3.1.1" },
       capabilities: { tools: {} },
     });
   if (v.method === "tools/list")
@@ -156,89 +156,178 @@ async function mcp(r, e) {
     });
   }
 }
-// Only the current release is addressable. Each part is immutable during a download.
-async function release(r, e, path) {
-  const b = e.BUCKET;
-  if (path === "/api/publish") {
-    check(
-      r.method === "POST" &&
-        e.RELEASE_KEY &&
-        r.headers.get("X-Release-Key") === e.RELEASE_KEY,
-      403,
-    );
-    const { searchParams: q } = new URL(r.url);
-    const kind = q.get("kind"),
-      id = q.get("id"),
-      index = Number(q.get("part"));
-    check(["apk", "source"].includes(kind) && /^[a-f0-9]{64}$/.test(id));
-    const key = "build/" + kind + "/" + id + "/";
-    if (q.has("part")) {
-      check(Number.isInteger(index) && index >= 0 && index < 64);
-      const part = await r.arrayBuffer();
-      check(part.byteLength > 0 && part.byteLength <= 4194304);
-      await b.put(key + index, part);
-      return json({ ok: true });
-    }
-    const { count, size, version } = await body(r);
-    check(
-      count === Math.ceil(size / 4194304) &&
-        count <= 64 &&
-        count > 0 &&
-        version === "3.1",
-    );
-    let total = 0;
-    for (let i = 0; i < count; i++) {
-      const part = await b.head(key + i);
-      check(part);
-      total += part.size;
-    }
-    check(total === size);
-    const previous = await b.get("latest/" + kind);
-    await b.put(
-      "latest/" + kind,
-      JSON.stringify({ id, key, count, size, version }),
-    );
-    if (previous) {
-      const old = await previous.json();
-      if (old.id !== id)
-        await b.delete(
-          Array.from({ length: old.count }, (_, i) => old.key + i),
-        );
-    }
-    return json({ ok: true, id, size });
-  }
-  const kind = path === "/source" ? "source" : "apk";
-  const obj = await b.get("latest/" + kind);
-  check(obj, 503, "Build is being uploaded");
-  const meta = await obj.json();
-  if (path === "/api/release")
-    return json({ version: meta.version, size: meta.size, sha256: meta.id });
-  let i = 0;
-  const stream =
-    r.method === "HEAD"
-      ? null
-      : new ReadableStream({
-          async pull(controller) {
-            if (i >= meta.count) return controller.close();
-            const chunk = await b.get(meta.key + i++);
-            if (!chunk) throw Error("Missing part");
-            controller.enqueue(new Uint8Array(await chunk.arrayBuffer()));
-          },
-        });
-  return response(
-    stream,
-    kind === "apk"
-      ? "application/vnd.android.package-archive"
-      : "application/zip",
-    {
-      "content-disposition":
-        'attachment; filename="Knightspeed-' +
-        meta.version +
-        (kind === "apk" ? ".apk" : "-source.zip") +
-        '"',
-      "content-length": String(meta.size),
+// Upload in bounded parts. Store the finished file and release metadata together
+// so normal downloads take one bucket read and have a known length.
+const partSize = 4194304;
+const fileKey = (kind) => "current/" + kind;
+function joinParts(bucket, key, count, size) {
+  let index = 0;
+  const stream = new ReadableStream({
+    async pull(controller) {
+      if (index >= count) return controller.close();
+      const chunk = await bucket.get(key + index++);
+      if (!chunk) throw Error("Missing part");
+      const data = await chunk.arrayBuffer();
+      if (data.byteLength !== Math.min(partSize, size - (index - 1) * partSize))
+        throw Error("Wrong part length");
+      controller.enqueue(new Uint8Array(data));
     },
+  });
+  const pipe = new FixedLengthStream(size);
+  const pumped = stream.pipeTo(pipe.writable);
+  return { stream: pipe.readable, pumped };
+}
+async function publish(r, e) {
+  check(
+    r.method === "POST" &&
+      e.RELEASE_KEY &&
+      r.headers.get("X-Release-Key") === e.RELEASE_KEY,
+    403,
   );
+  const b = e.BUCKET,
+    q = new URL(r.url).searchParams;
+  const kind = q.get("kind"),
+    id = q.get("id"),
+    index = Number(q.get("part"));
+  check(["apk", "source"].includes(kind) && /^[a-f0-9]{64}$/.test(id));
+  const key = "build/" + kind + "/" + id + "/";
+  if (q.has("part")) {
+    check(Number.isInteger(index) && index >= 0 && index < 64);
+    check(+r.headers.get("content-length") <= partSize, 413);
+    const part = await r.arrayBuffer();
+    check(part.byteLength > 0 && part.byteLength <= partSize);
+    await b.put(key + index, part);
+    return json({ ok: true });
+  }
+  const { count, size, version } = await body(r);
+  check(
+    Number.isSafeInteger(size) &&
+      count === Math.ceil(size / partSize) &&
+      count <= 64 &&
+      count > 0 &&
+      version === "3.1.1",
+  );
+  const latest = fileKey(kind);
+  const current = await b.head(latest);
+  if (current?.customMetadata?.id !== id || current.size !== size) {
+    const { stream, pumped } = joinParts(b, key, count, size);
+    const [file] = await Promise.all([
+      b.put(latest, stream, { sha256: id, customMetadata: { version, id } }),
+      pumped,
+    ]);
+    check(file?.size === size, 500);
+  }
+  await b.delete(Array.from({ length: count }, (_, i) => key + i));
+  // Retire storage used by the original release after the new file is live.
+  const legacy = await b.get("latest/" + kind);
+  if (legacy) {
+    const old = await legacy.json();
+    await b.delete([
+      ...Array.from({ length: old.count }, (_, i) => old.key + i),
+      "latest/" + kind,
+    ]);
+  }
+  return json({ ok: true, id, size });
+}
+function byteRange(value, size) {
+  const match = /^bytes=(\d*)-(\d*)$/i.exec(value.trim());
+  if (!match || (!match[1] && !match[2])) return null;
+  const offset = match[1]
+    ? Number(match[1])
+    : Math.max(0, size - Number(match[2]));
+  const last =
+    match[1] && match[2] ? Math.min(size - 1, Number(match[2])) : size - 1;
+  if (
+    !Number.isSafeInteger(offset) ||
+    offset < 0 ||
+    offset >= size ||
+    last < offset
+  )
+    return null;
+  return { offset, length: last - offset + 1 };
+}
+async function release(r, e, path) {
+  if (path === "/api/publish") return publish(r, e);
+  check(r.method === "GET" || r.method === "HEAD", 405);
+  const b = e.BUCKET,
+    kind = path === "/source" ? "source" : "apk",
+    key = fileKey(kind);
+  const head = r.method === "HEAD",
+    info = path === "/api/release";
+  const requestRange = !head && !info && r.headers.get("range");
+  const metadataOnly = head || info || requestRange;
+  let file = metadataOnly ? await b.head(key) : await b.get(key);
+  // Keep the prior build available until the first single-file upload completes.
+  if (!file) {
+    const obj = await b.get("latest/" + kind);
+    check(obj, 503, "Build is being uploaded");
+    const old = await obj.json();
+    file = { size: old.size, customMetadata: old };
+    if (!head && !info) {
+      const combined = joinParts(b, old.key, old.count, old.size);
+      combined.pumped.catch(() => {});
+      file.body = combined.stream;
+    }
+  }
+  const { version, id } = file.customMetadata,
+    size = file.size,
+    tag = '"' + id + '"';
+  if (info) return json({ version, size, sha256: id });
+  const h = {
+    "content-type":
+      kind === "apk"
+        ? "application/vnd.android.package-archive"
+        : "application/zip",
+    "content-disposition":
+      'attachment; filename="Knightspeed-' +
+      version +
+      (kind === "apk" ? ".apk" : "-source.zip") +
+      '"',
+    "cache-control": "public, max-age=0, must-revalidate, no-transform",
+    "x-content-type-options": "nosniff",
+    "content-length": String(size),
+    etag: tag,
+  };
+  if (file.etag) h["accept-ranges"] = "bytes";
+  if (!requestRange && r.headers.get("if-none-match") === tag)
+    return new Response(null, {
+      status: 304,
+      headers: { etag: tag, "cache-control": h["cache-control"] },
+    });
+  let status = 200;
+  if (requestRange && file.etag) {
+    const validator = r.headers.get("if-range");
+    const range =
+      (!validator || validator === tag) && byteRange(requestRange, size);
+    if (range === null)
+      return new Response(null, {
+        status: 416,
+        headers: {
+          "content-range": "bytes */" + size,
+          "accept-ranges": "bytes",
+        },
+      });
+    const options = { onlyIf: { etagMatches: file.etag } };
+    if (range) {
+      options.range = range;
+      h["content-range"] =
+        "bytes " +
+        range.offset +
+        "-" +
+        (range.offset + range.length - 1) +
+        "/" +
+        size;
+      h["content-length"] = String(range.length);
+      status = 206;
+    }
+    file = await b.get(key, options);
+    check(file?.body, 412, "File changed. Restart the download.");
+  }
+  return new Response(head ? null : file.body, {
+    status,
+    headers: h,
+    encodeBody: "manual",
+  });
 }
 async function handle(r, e, ctx) {
   const url = new URL(r.url),

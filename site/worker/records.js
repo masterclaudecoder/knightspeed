@@ -65,7 +65,7 @@ export async function saveCorrection(e, device, data) {
     ["scan", "undo", "missed", "manual"].includes(kind) &&
       ["auto", "steady", "review", "full"].includes(mode) &&
       typeof version === "string" &&
-      /^\d{1,3}\.\d{1,3}$/.test(version),
+      /^\d{1,3}\.\d{1,3}(?:\.\d{1,3})?$/.test(version),
   );
   const before = squares(data.before),
     after = squares(data.after);

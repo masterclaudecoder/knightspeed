@@ -149,3 +149,58 @@ test("independent login, signed-in accounts, one-use device, consent, expiry, re
   ])
     assert.equal(sql.prepare("SELECT count(*) AS n FROM " + t).get().n, 0);
 });
+test("Release downloads include the length and handle valid, stale and invalid ranges", async () => {
+  const data = new TextEncoder().encode("abcdefg");
+  let reads = 0;
+  const store = env.BUCKET;
+  const obj = {
+    size: 7,
+    customMetadata: { id: "hash", version: "3.1.1" },
+    etag: "tag",
+  };
+  const bucket = {
+    head: async () => obj,
+    get: async (k, options) => {
+      reads++;
+      assert.equal(k, "current/apk");
+      if (options) assert.equal(options.onlyIf.etagMatches, "tag");
+      const range = options?.range;
+      return {
+        ...obj,
+        body: range
+          ? data.slice(range.offset, range.offset + range.length)
+          : data,
+      };
+    },
+  };
+  env.BUCKET = bucket;
+  try {
+    let r = await call("download");
+    assert.equal(r.headers.get("content-length"), "7");
+    assert.equal(r.headers.get("accept-ranges"), "bytes");
+    assert.equal(await r.text(), "abcdefg");
+    assert.equal(reads, 1);
+    for (const [range, text, contentRange] of [
+      ["bytes=1-3", "bcd", "bytes 1-3/7"],
+      ["bytes=4-", "efg", "bytes 4-6/7"],
+      ["bytes=-2", "fg", "bytes 5-6/7"],
+      ["bytes=6-90", "g", "bytes 6-6/7"],
+    ]) {
+      r = await call("download", { range, "if-range": '"hash"' });
+      assert.equal(r.status, 206);
+      assert.equal(r.headers.get("content-range"), contentRange);
+      assert.equal(r.headers.get("content-length"), String(text.length));
+      assert.equal(await r.text(), text);
+    }
+    r = await call("download", { range: "bytes=4-", "if-range": '"old"' });
+    assert.equal(r.status, 200);
+    assert.equal(await r.text(), "abcdefg");
+    assert.equal((await call("download", { range: "bytes=7-" })).status, 416);
+    assert.equal(
+      (await call("download", { "if-none-match": '"hash"' })).status,
+      304,
+    );
+  } finally {
+    env.BUCKET = store;
+  }
+});

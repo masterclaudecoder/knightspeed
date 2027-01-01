@@ -945,7 +945,6 @@ nav a svg {
   color: var(--accent);
 }
 .scene img,
-.scene svg,
 .scene:after {
   width: 100%;
   height: 100%;
@@ -962,17 +961,13 @@ nav a svg {
     transparent 49%
   );
 }
-.scene svg {
-  z-index: 1;
-  filter: drop-shadow(0 1px 3px #18150755);
-}
 .intro {
   width: var(--measure);
   margin: auto;
   padding: 64px 0;
 }
 .intro h1 {
-  font-size: clamp(4.15rem, 6.7vw, 7rem);
+  font-size: clamp(3.7rem, 5.85vw, 6.35rem);
   font-weight: 950;
   letter-spacing: -0.058em;
   line-height: 0.99;
@@ -999,17 +994,88 @@ nav a svg {
   margin-top: 18px;
   font-weight: 650;
 }
-.intro small span {
-  margin: 0 5px;
-  color: #777970;
+.fileSize {
+  font-size: 0.875rem;
+  font-weight: 750;
+  margin-left: 6px;
+  color: #304c1b;
 }
+.reportFacts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.reportFacts + p {
+  margin-bottom: 14px;
+}
+.placement {
+  grid-row: 1 / 3;
+  grid-column: 2;
+  align-self: center;
+  position: relative;
+  padding: 50px 0;
+  width: min(100%, 372px);
+  margin: auto;
+}
+.corners button {
+  position: absolute;
+  min-width: 58px;
+  min-height: 44px;
+  font-weight: 850;
+  border-radius: 8px;
+}
+.corners [aria-pressed="true"] {
+  color: var(--accent);
+  background: #334227;
+}
+[data-corner^="a"] {
+  left: 0;
+}
+[data-corner^="h"] {
+  right: 0;
+}
+[data-corner$="8"] {
+  top: 0;
+}
+[data-corner$="1"] {
+  bottom: 0;
+}
+#placementBoard .tile b,
+#placementBoard .tile i {
+  display: none;
+}
+#placementBoard .tile.last {
+  background: #f8cc6b;
+  box-shadow: inset 0 0 0 3px #8f4f09;
+}
+.guide strong {
+  color: var(--text);
+}
+.directions {
+  align-self: end;
+}
+.playHelp {
+  align-self: start;
+}
+.playHelp > p {
+  padding-bottom: 22px;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+}
+#pawnTip {
+  color: var(--text);
+}
+
 .guide {
   margin: 0 auto;
   width: var(--measure);
   padding: clamp(44px, 5vw, 80px) 0;
   display: grid;
-  grid-template-columns: 39% 1fr;
-  gap: 5%;
+  grid-template-columns: 1fr 43%;
+  grid-template-rows: auto auto;
+  column-gap: 8%;
+  align-content: center;
 }
 .guide h2 {
   display: block;
@@ -1017,7 +1083,7 @@ nav a svg {
   letter-spacing: -0.045em;
   font-size: clamp(2rem, 3vw, 2.7rem);
   font-weight: 950;
-  padding-top: 10px;
+  margin-bottom: 22px;
 }
 .guide details {
   border-bottom: 1px solid var(--line);
@@ -1059,7 +1125,7 @@ nav a svg {
   color: var(--muted);
   max-width: 56ch;
   line-height: 1.6;
-  margin: -3px 24px 22px 0;
+  margin: 0 0 18px;
 }
 .emptyLibrary {
   text-align: center;
@@ -1193,7 +1259,7 @@ nav a svg {
     padding: 0 0 38px;
   }
   .intro h1 {
-    font-size: clamp(3.05rem, 12.7vw, 4.75rem);
+    font-size: clamp(2.45rem, 11vw, 4.65rem);
   }
   .intro p {
     max-width: 39ch;
@@ -1210,6 +1276,10 @@ nav a svg {
   }
   .guide h2 {
     padding: 0 0 12px;
+  }
+  .placement {
+    margin: 20px auto 26px;
+    width: min(100%, 320px);
   }
   .guide summary {
     font-size: 1.04rem;
@@ -1267,8 +1337,13 @@ nav a svg {
   #nav a {
     font-size: 0.875rem;
   }
-  .intro small span {
-    margin-inline: 2px;
+  .install {
+    padding-inline: 10px;
+    gap: 6px;
+  }
+  .fileSize {
+    margin-left: auto;
+    font-size: 0.81rem;
   }
   .intro p {
     font-size: 1rem;
@@ -1292,22 +1367,6 @@ nav a svg {
     width: 100%;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .scene svg {
-    animation: focus-knight 0.55s ease-out both;
-  }
-  @keyframes focus-knight {
-    0% {
-      opacity: 0;
-      transform: scale(1.09);
-    }
-    100% {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
-}
-
 @media (max-width: 355px) {
   body:not([data-page="home"]) .brand {
     font-size: 1.04rem;
@@ -1324,5 +1383,20 @@ nav a svg {
   #download span:before {
     content: "APK";
     font-size: 0.875rem;
+  }
+}
+
+@media (max-width: 355px) {
+  .install {
+    font-size: 0.94rem;
+  }
+  .install svg {
+    display: none;
+  }
+  #nav a {
+    font-size: 0.855rem;
+  }
+  #nav {
+    gap: 7px;
   }
 }

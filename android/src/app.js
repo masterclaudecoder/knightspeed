@@ -1131,7 +1131,7 @@ function archive() {
     times,
     minutes,
     inc,
-    date: new Date().toLocaleDateString(),
+    date: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
     result: result() || "Unfinished",
   });
   let recent = 0;
@@ -1458,9 +1458,12 @@ function review() {
       const button = document.createElement("button");
       button.id = "deepReview";
       button.className = "reviewAction";
-      button.textContent = active
-        ? "Stop review  " + count + " / " + list.length
-        : "Review at depth " + depth;
+      if (active) {
+        const progress = document.createElement("small");
+        progress.textContent = count + " of " + list.length + " reviewed";
+        panel.append(progress);
+      }
+      button.textContent = active ? "Stop review" : "Review at depth " + depth;
       button.onclick = () =>
         active
           ? cancelReview()
@@ -1470,7 +1473,7 @@ function review() {
       panel.innerHTML =
         "<small>" +
         (count === list.length
-          ? edition + " / Depth " + depth
+          ? edition + " at depth " + depth
           : vision.tracking()
             ? "Live tracking"
             : "Live analysis") +

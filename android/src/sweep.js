@@ -171,7 +171,7 @@ export function setupSweep({ modal, dialog, watch, save, labels, icons }) {
         last = now;
         get("sweepCount").textContent = map
           ? views.length
-            ? views.length + " / " + limit + " views"
+            ? views.length + " of " + limit + " views"
             : "Hold steady"
           : "Finding board";
         get("finishSweep").disabled = !views.length;
@@ -214,7 +214,7 @@ export function setupSweep({ modal, dialog, watch, save, labels, icons }) {
       const count = views.filter((v) => v.decision).length;
       const checked = views.filter((v) => v.decision !== null).length;
       get("saveHint").textContent =
-        checked + " / " + views.length + " reviewed";
+        checked + " of " + views.length + " reviewed";
       saveButton.disabled = !count;
       saveButton.textContent = count
         ? "Verify " + count + (count === 1 ? " view" : " views")

@@ -1,6 +1,7 @@
 import { Chess } from "chess.js";
 import {
   Download,
+  Camera,
   UserRound,
   History,
   ScanLine,
@@ -327,6 +328,53 @@ function tiles(board, marks = [], flip = false, alert = false) {
     })
     .join("");
 }
+// A placement diagram, independent of player data and the saved-game library.
+function setupGuide() {
+  const panel = $(".placement"),
+    board = $("#placementBoard"),
+    tip = $("#pawnTip");
+  const start = boardData(new Chess());
+  function select(corner) {
+    const files = corner[0] === "a" ? ["g", "h"] : ["a", "b"];
+    const rank = corner[1] === "8" ? "2" : "7";
+    const pawns = files.map((f) => f + rank);
+    const targets = pawns.join(" and ");
+    for (const button of panel.querySelectorAll("button")) {
+      const selected = button.dataset.corner === corner;
+      button.setAttribute("aria-pressed", String(selected));
+      button.innerHTML =
+        (selected ? icon(Camera, 18) : "") + button.dataset.corner;
+    }
+    board.innerHTML = tiles(start, pawns.map(index));
+    board.setAttribute(
+      "aria-label",
+      "Starting position with pawns on " + targets + " highlighted",
+    );
+    tip.textContent =
+      "From " +
+      corner +
+      ", check the pawns on " +
+      targets +
+      ". Raise the phone if you can’t see both bases.";
+  }
+  for (const button of panel.querySelectorAll("button"))
+    button.onclick = () => select(button.dataset.corner);
+  select("a8");
+  panel.hidden = false;
+}
+setupGuide();
+function fileSize() {
+  const label = $(".fileSize");
+  api("release")
+    .then(({ size }) => {
+      if (Number.isSafeInteger(size) && size > 0) {
+        label.textContent = (size / (1024 * 1024)).toFixed(1) + " MiB";
+        label.hidden = false;
+      }
+    })
+    .catch(() => {});
+}
+fileSize();
 function stop() {
   clearInterval(timer);
   timer = null;
@@ -509,9 +557,7 @@ function replays() {
               day(x.created) +
               "<small>" +
               x.outcome +
-              " / " +
-              x.moves.split(" ").length +
-              " half-moves</small>" +
+              "</small>" +
               "</span>" +
               (g.id === x.id ? icon(Check) : "") +
               "</button>",
@@ -608,18 +654,18 @@ async function reports(admin, key) {
       div.className = "detail";
       card.append(div);
       div.innerHTML =
-        "<small>" +
-        row.version +
-        " / " +
+        '<div class="reportFacts"><small>Knightspeed ' +
+        esc(row.version) +
+        "</small><small>" +
         {
           auto: "Automatic",
           full: "Full auto",
           steady: "Wait longer",
           review: "Confirm moves",
         }[row.mode] +
-        " / " +
+        "</small></div><p>Changed " +
         changes.map(name).join(", ") +
-        '</small><div class="compare">' +
+        '</p><div class="compare">' +
         (row.photo
           ? '<div>Camera<img src="/api/image?id=' +
             row.id +
@@ -637,7 +683,13 @@ async function reports(admin, key) {
           .join("") +
         '</div><div class="row"><small>' +
         (row.photo
-          ? "Expires " + new Date(row.expires).toLocaleString()
+          ? "Expires " +
+            day(row.expires) +
+            " at " +
+            new Date(row.expires).toLocaleTimeString(undefined, {
+              hour: "2-digit",
+              minute: "2-digit",
+            })
           : row.reviewed
             ? "Reviewed"
             : "No photo") +
@@ -662,6 +714,16 @@ async function reports(admin, key) {
 }
 function changes() {
   const versions = [
+    [
+      "3.1.1",
+      ["Camera placement guide on the website", "Resumable Android downloads"],
+      ["Missing file size during downloads"],
+      [
+        "Scan progress uses plain language",
+        "Review progress appears beside the stop button",
+      ],
+      [],
+    ],
     [
       "3.1",
       [
@@ -692,7 +754,9 @@ function changes() {
         ([version, ...groups]) =>
           '<article class="card pad changes"><h2>Knightspeed ' +
           version +
-          (version === "3.1" ? '<span class="badge">Latest</span>' : "") +
+          (version === versions[0][0]
+            ? '<span class="badge">Latest</span>'
+            : "") +
           "</h2>" +
           groups
             .map(
@@ -742,8 +806,9 @@ function route() {
     state.signedIn ? "Account" : "Sign in",
   );
   $("#nav").innerHTML = [
+    ...(!state.signedIn ? [["setup", "Camera setup", Camera]] : []),
     ["replays", "Replays", History],
-    ["reports", "Corrections", ScanLine],
+    ...(state.signedIn ? [["reports", "Corrections", ScanLine]] : []),
     ["changes", "Changelog", ScrollText],
     ...(state.admin ? [["inbox", "Review", ShieldCheck]] : []),
   ]
@@ -759,6 +824,11 @@ function route() {
         "</a>",
     )
     .join("");
+  const setupLink = $('#nav a[href="#setup"]');
+  if (setupLink)
+    setupLink.onclick = () => {
+      if (location.hash === "#setup") $("#setup").scrollIntoView?.();
+    };
   $("#account").innerHTML =
     icon(UserRound, 18) +
     "<span>" +
@@ -774,7 +844,10 @@ function route() {
       if (key === routeKey) root.textContent = err.message;
     });
   else if (page === "replays") replays();
-  else showHome();
+  else {
+    showHome();
+    if (keyName === "setup") $("#setup").scrollIntoView?.({ block: "start" });
+  }
 }
 async function reload() {
   try {

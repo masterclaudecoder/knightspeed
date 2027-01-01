@@ -1482,6 +1482,11 @@ main {
   padding: 0 10px;
 }
 #engineReview {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
   text-align: right;
 }
 .summary,

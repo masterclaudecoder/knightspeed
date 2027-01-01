@@ -1,12 +1,14 @@
-# Knightspeed 3.1
+# Knightspeed 3.1.1
 
-The Android app is in android/ (7c59a2e), and the Sites Worker is in site/ (c08bfcd). Each folder has its own setup instructions. Application signing keys, passwords, production data and site secrets are excluded.
+The Android app is in android/ (ae18972), and the Sites Worker is in site/ (cbbc156). Each folder has its own setup instructions. Application signing keys, passwords, production data and site secrets are excluded.
 
 The live site is https://knightspeed.carefulwasp1.chatgpt.site. Only the current Android release and its corresponding source are publicly downloadable. This combined repository is private.
 
+See [the December research and interface checks](site/DESIGN.md) and [the reproducible data analysis](site/research/december.py).
+
 ## Publishing
 
-Use the original Android signing key to produce an update. Check the package and signer with aapt and apksigner. Prepare Knightspeed-3.1.apk and Knightspeed-3.1-source.zip in the same folder. From that folder run python /path/to/publish.py with requests installed. The script prompts for RELEASE_KEY and checks both files against fresh public downloads. For a new release update the version in the app, site validation and changelog, and the publishing script before deploying. Rotate the upload secret in Sites if needed. Keep AUTH_PEPPER stable.
+Use the original Android signing key to produce an update. Check the package and signer with aapt and apksigner. Prepare Knightspeed-3.1.1.apk and Knightspeed-3.1.1-source.zip in the same folder. From that folder run python /path/to/publish.py with requests installed. The script prompts for RELEASE_KEY and checks both files against fresh public downloads. For a new release update the version in the app, site validation and changelog, and the publishing script before deploying. Rotate the upload secret in Sites if needed. Keep AUTH_PEPPER stable.
 
 ## Player data
 
