@@ -90,7 +90,7 @@ export function capture(kind, before, frame, mode, toast) {
       before,
       after,
       mode,
-      version: "4.0.2",
+      version: "4.1",
       consent: true,
       photoConsent: include && !media,
       media: include ? media : undefined,
@@ -128,7 +128,7 @@ export function cloudPanel(icon, toast, game) {
       "<summary>" +
       avatar(icon) +
       "Account<span>" +
-      (linked ? "Signed in" : "Sign in") +
+      (linked ? "" : "Sign in") +
       "</span></summary>" +
       (linked
         ? "<h3>" +
@@ -151,6 +151,18 @@ export function cloudPanel(icon, toast, game) {
           '</button><small>One linked phone per account.</small><div class="row"><input id="ksCode" aria-label="Pairing code" placeholder="Site pairing code" maxlength="16" autocomplete="off"><button id="ksPair">Pair</button></div></div><label>Anonymous corrections<input type="checkbox" id="ksGuest"></label><small>Share layouts, optional reason, mode and app version for review. No photos. Cleared daily after 7 days.</small>') +
       '<small id="ksInfo" role="status"></small>';
     const info = get("ksInfo");
+    if (linked) {
+      const field = btn.querySelector("summary span:last-child");
+      const update = () => {
+        field.textContent = api.accountName?.() || "Linked";
+      };
+      update();
+      if (api.accountName)
+        send("profile", {}).then((error) => {
+          if (!error) update();
+          else if (btn.isConnected && !api.paired()) render();
+        });
+    }
     get("ksVisit").onclick = () => {
       api.visit();
       if (!linked)

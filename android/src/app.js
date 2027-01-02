@@ -9,7 +9,7 @@ import { previewGrade } from "./sound";
 import { Bot, Lightbulb, UsersRound, Gamepad2 } from "lucide";
 import { recordMoment, clearMoments } from "./moments";
 import { capture, cloudPanel, clipMode } from "./cloud";
-import { enter, switchPage as transition } from "./motion";
+import { replacePanel, switchPage as transition } from "./motion";
 import { gameList } from "./history";
 import { gradeOrder, trail } from "./trails";
 import {
@@ -368,7 +368,8 @@ function modal(title, html) {
       replacing &&
       dlg.querySelector(".inspect") &&
       html.includes('class="inspect"');
-  const currentY = dlg.scrollTop;
+  const currentY = dlg.scrollTop,
+    oldHeight = dlg.offsetHeight;
   dlg.innerHTML =
     "<h2>" +
     title +
@@ -379,7 +380,7 @@ function modal(title, html) {
   id("close").onclick = () => dlg.close();
   if (!dlg.open) dlg.showModal();
   dlg.scrollTop = refresh ? currentY : 0;
-  if (replacing && !refresh) enter(dlg);
+  if (replacing && !refresh) replacePanel(dlg, oldHeight);
 }
 function result() {
   if (times.w <= 0 || times.b <= 0)
@@ -1108,7 +1109,7 @@ function show(i, practice = null) {
           date: "Current game",
           current: true,
         },
-        ...archives,
+        ...archives.filter((g) => !g.archived),
       ],
       assign: (g, c) => {
         if (g.current) {
@@ -1118,6 +1119,9 @@ function show(i, practice = null) {
           g.mySide = c;
           localStorage.setItem("archives", JSON.stringify(archives));
         }
+      },
+      releaseCamera: () => {
+        if (vision.active() || opening) closeFeed();
       },
       board: () => $("nav button:nth-child(2)").click(),
     });
@@ -1562,6 +1566,17 @@ function openFeed() {
     pendingWarning = "",
     pendingDetail = null;
   vision.setup({
+    zoomRange(min, failed) {
+      id("zoom").min = Math.ceil(min * 10 - 1e-6) / 10;
+      id("wideZoom").hidden = +id("zoom").min >= 1;
+      id("wideZoom").textContent = Number(id("zoom").min) + "×";
+      id("lessZoom").disabled = false;
+      if (failed) {
+        id("zoom").value = 1;
+        id("zoomLevel").textContent = "1.0×";
+        toast("Wide lens unavailable. Back at 1×");
+      }
+    },
     status(text, canStart) {
       if (autoScan && canStart && playSurface() && !vision.tracking()) {
         autoScan = false;
@@ -1762,10 +1777,12 @@ function zoomTo(value) {
     : "Auto";
   vision.setZoom(value ? Number(id("zoom").value) : 0);
 }
+id("wideZoom").onclick = () => zoomTo(+id("zoom").min);
 id("autoZoom").onclick = () => zoomTo(0);
 id("zoom").oninput = (e) => zoomTo(e.target.value);
 id("moreZoom").onclick = () => zoomTo(+id("zoom").value + 0.1);
-id("lessZoom").onclick = () => zoomTo(Math.max(1, +id("zoom").value - 0.1));
+id("lessZoom").onclick = () =>
+  zoomTo(Math.max(+id("zoom").min, +id("zoom").value - 0.1));
 document.addEventListener(
   "pointerdown",
   (e) => {
@@ -2212,18 +2229,6 @@ function settingsPage(top) {
   page.append(...[...dlg.children].slice(1));
   dlg.append(page);
   top.before(id("cloudPanel"));
-  for (const d of page.querySelectorAll("details")) {
-    d.addEventListener("toggle", () => {
-      if (!d.open) return;
-      for (const other of page.querySelectorAll("details"))
-        if (other !== d) other.open = false;
-      for (const el of [...d.children].slice(1)) enter(el, 1, 6);
-      if (
-        d.getBoundingClientRect().bottom > page.getBoundingClientRect().bottom
-      )
-        page.scrollTo({ top: d.offsetTop - 4, behavior: "smooth" });
-    });
-  }
 }
 id("time").onclick = () => {
   modal(
@@ -2331,6 +2336,9 @@ function review() {
   };
 
   boardReview({
+    mode: view ? view.mode : mode,
+    minutes: view ? view.minutes : minutes,
+    inc: view ? view.inc : inc,
     list,
     fen,
     icon,
@@ -2345,15 +2353,17 @@ function review() {
               show(1);
             })
         : null,
-    practice: personalCount({
-      games: () => [view || { rows, mySide, opponent }],
-    })
-      ? (index) =>
-          switchPage(1, () => {
-            view = null;
-            show(3, { list, row: list[index] });
-          })
-      : null,
+    practice:
+      !view?.archived &&
+      personalCount({
+        games: () => [view || { rows, mySide, opponent }],
+      })
+        ? (index) =>
+            switchPage(1, () => {
+              view = null;
+              show(3, { list, row: list[index] });
+            })
+        : null,
     active,
     complete,
     count: deepJob?.progress || 0,

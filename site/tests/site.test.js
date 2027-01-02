@@ -336,6 +336,10 @@ test("Phone login replaces the previous device without inheriting consent", asyn
   assert.equal(res.headers.get("set-cookie"), null);
   const phone = { "X-Knight-Device": (await res.json()).key };
   assert.equal(phone["X-Knight-Device"].length, 72);
+  assert.deepEqual(await (await call("api/device/profile", phone, {})).json(), {
+    ok: true,
+    name: cred.name,
+  });
   assert.equal(
     (await call("api/device/privacy", phone, { reports: true, photos: true }))
       .status,
@@ -343,6 +347,7 @@ test("Phone login replaces the previous device without inheriting consent", asyn
   );
   const next = await call("api/native-login", {}, cred);
   assert.equal(next.status, 200);
+  assert.equal((await call("api/device/profile", phone, {})).status, 401);
   assert.equal(
     (await call("api/device/privacy", phone, { reports: true, photos: true }))
       .status,

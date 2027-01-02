@@ -1,6 +1,7 @@
+import { physicalLesson } from "./physicalLesson";
 import { lessonCue } from "./sound";
 import { historyNotes } from "./practiceCoach";
-import { concept, vignette } from "./lessonArt";
+import { concept, vignette, pieceMark } from "./lessonArt";
 import {
   ArrowLeft,
   ArrowRight,
@@ -64,6 +65,7 @@ const scene = `<svg class="courseArt" aria-hidden="true" viewBox="0 0 220 160">
 </svg>`;
 
 export function learn(host, icon, context = {}) {
+  const physical = physicalLesson(host, icon, context.releaseCamera);
   let progress = {};
   try {
     progress = JSON.parse(localStorage.getItem(storageKey)) || {};
@@ -149,10 +151,11 @@ export function learn(host, icon, context = {}) {
     };
     leaveSection =
       section === personal
-        ? personal(host, icon, exit, { ...context, lesson })
-        : openings(host, icon, exit, family);
+        ? personal(host, icon, exit, { ...context, lesson, physical })
+        : openings(host, icon, exit, family, physical);
   }
   function go(name, content, dir = 1) {
+    physical.close();
     stopVoice();
     cancel();
     page = name;
@@ -258,7 +261,11 @@ export function learn(host, icon, context = {}) {
       .map((t, index) => {
         const state = done(t) ? "passed" : t === nextTask ? "upNext" : "";
         const n = t.goals.length;
-        const { title, art } = concept(t);
+        const { title, piece } = concept(t);
+        const art =
+          '<span class="sketch pieceMark" aria-hidden="true">' +
+          pieceMark(piece, icon) +
+          "</span>";
         const status = done(t)
           ? icon(records[t.id].perfect ? Star : Check, 19)
           : t === nextTask
@@ -302,6 +309,7 @@ export function learn(host, icon, context = {}) {
     play(drill.list[0]);
   }
   function back() {
+    if (physical.close()) return true;
     if (page === "home") return false;
     if (session?.recall) {
       session.recall = null;
@@ -574,6 +582,7 @@ export function learn(host, icon, context = {}) {
       if (e.detail === 0) select(e.target.closest("[data-cell]")?.dataset.cell);
     };
     function paint() {
+      physical.update(b, move, reply || s.promotion || s.recall, finished);
       at(".playPath").classList.remove("readTip");
       at(".ideaToggle").textContent = "Tip";
       at(".studyRead").scrollTop = 0;
@@ -873,7 +882,9 @@ export function learn(host, icon, context = {}) {
             "<span>Last move " +
             moveText(last, true) +
             "</span>";
-        else if (label) label.textContent = "Tap or drag a piece";
+        else if (label)
+          label.innerHTML =
+            '<span class="touchGuide">Tap or drag a piece</span><span class="realGuide">Play on your board</span>';
         at(".hint").onclick = () => {
           helped = true;
           hint = (hint + 1) % 3;
@@ -895,6 +906,7 @@ export function learn(host, icon, context = {}) {
     context.startAt = null;
   } else home();
   return () => {
+    physical.close();
     active = false;
     returnToGame?.dispose?.();
     leaveSection?.();

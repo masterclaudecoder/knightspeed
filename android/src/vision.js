@@ -1,3 +1,4 @@
+import { rearCamera, zoomSession } from "./lenses";
 import { moveText } from "./notation";
 import { normalize, resetLight, lamp, canLight } from "./lighting";
 import { diagnose } from "./diagnosis";
@@ -73,9 +74,14 @@ let border,
   manualGrid = false,
   oriented = false,
   candidate = "";
-let zoom = 0;
+let zoom = 0,
+  lenses,
+  changingLens = false;
 export function setZoom(value) {
   if (taps) return;
+  lenses?.set(value);
+}
+function crop(value) {
   zoom = value;
   video.style.transform = zoom > 1 ? "scale(" + zoom + ")" : "";
   lens.style.transform = "";
@@ -128,6 +134,9 @@ export async function setLamp(on) {
   return true;
 }
 export function stop() {
+  lenses?.close();
+  lenses = null;
+  changingLens = false;
   lit = false;
   relight = 0;
   resetLight();
@@ -515,7 +524,7 @@ canvas.onclick = (e) => {
   taps = null;
   report(grid ? "Aligning" : "Try again clockwise");
 };
-function sample(h, pixels, w) {
+export function sample(h, pixels, w) {
   return Array.from({ length: 64 }, (_, i) => {
     const l = new Float32Array(49),
       c = new Float32Array(49);
@@ -554,7 +563,7 @@ function sample(h, pixels, w) {
   });
 }
 const square = (i) => "abcdefgh"[i % 8] + (8 - (i >> 3));
-function differences(a, b) {
+export function differences(a, b) {
   // Estimate the exposure and colour cast from the majority of squares.
   const bias = [0, 1].map(
     (k) => a.map((s, i) => s[34 + k] - b[i][34 + k]).sort((x, y) => x - y)[32],
@@ -570,7 +579,7 @@ function differences(a, b) {
   const noise = [...changes].sort((a, b) => a - b)[32];
   return changes.map((n) => Math.max(0, n - noise));
 }
-function rotatedSamples(samples, n) {
+export function rotatedSamples(samples, n) {
   return samples.map((_, index) => {
     let x = index % 8,
       y = index >> 3;
@@ -690,6 +699,7 @@ export async function scanPosition(saved = false, refs = ui.references()) {
   return result;
 }
 function frame() {
+  if (changingLens) return;
   frameDiff = undefined;
   // Review and training operate on frozen views. Pause the live detector
   // until the dialog closes, except during an active camera sweep.
@@ -1433,15 +1443,7 @@ export async function setup(callbacks) {
   ui = callbacks;
   const token = version;
   try {
-    const stream = await navigator.mediaDevices.getUserMedia({
-      video: {
-        facingMode: { ideal: "environment" },
-        frameRate: { ideal: 60 },
-        width: { ideal: 1280 },
-        height: { ideal: 960 },
-      },
-      audio: false,
-    });
+    const stream = await rearCamera();
     if (version !== token) {
       stream.getTracks().forEach((t) => t.stop());
       return;
@@ -1451,6 +1453,31 @@ export async function setup(callbacks) {
     await video.play();
     if (token !== version) return;
     stream.getVideoTracks()[0].onended = ui.lost;
+    lenses = zoomSession(feed, {
+      crop,
+      lost: ui.lost,
+      range: (min, failed) => ui.zoomRange?.(min, failed),
+      wait(on) {
+        changingLens = on;
+        if (on) {
+          canvas.getContext("2d").clearRect(0, 0, canvas.width, canvas.height);
+          priorFrame = lastClear = currentGray = null;
+          report("Switching lens");
+        } else {
+          exposureChanged();
+          report("Aligning");
+        }
+      },
+      async swap(next) {
+        feed = next;
+        video.srcObject = next;
+        const t = track();
+        t.onended = ui.lost;
+        await video.play();
+        if (token !== version) return;
+        if (lit && !(await setLamp(true)) && token === version) lit = false;
+      },
+    });
     report("Finding board");
     frame();
     // Do not count duplicate video frames as independent votes.

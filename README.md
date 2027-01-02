@@ -1,8 +1,8 @@
-# Knightspeed 4.0.2
+# Knightspeed 4.1
 
 [Download for Android](https://github.com/masterclaudecoder/knightspeed/releases/latest) or [visit the player site](https://knightspeed.carefulwasp1.chatgpt.site).
 
-Follow a game with your camera, play a Stockfish opponent or practice on a digital board. Learn includes 36 linked lessons, opening drills and practice from your own games. Enable the offline Northern English instructor in Settings for lessons, games or both.
+Follow a game with your camera, play a Stockfish opponent or practice on a digital or physical board. Learn includes 36 linked lessons, opening drills and practice from your own games. Enable the offline Northern English instructor in Settings for lessons, games or both.
 
 <p>
   <img src="screenshots/Knightspeed-Learn.png" width="31%" alt="Learn with six chapters">
@@ -34,7 +34,7 @@ Compare a move from your game with the solution while the board stays in place. 
 
 ## Project
 
-The Android app is in android/ (378e7d5), and the Sites Worker is in site/ (82ffdd9). Each folder has its own setup instructions. Application signing keys, passwords, production data and site secrets are excluded.
+The Android app is in android/ (ddb8a94), and the Sites Worker is in site/ (73961a7). Each folder has its own setup instructions. Application signing keys, passwords, production data and site secrets are excluded.
 
 The live site is https://knightspeed.carefulwasp1.chatgpt.site. The install buttons prefer the matching GitHub release when it is public. Sites also hosts a copy of the current Android release and corresponding source.
 
@@ -42,7 +42,7 @@ See [the December research and interface checks](site/DESIGN.md) and [the reprod
 
 ## Publishing
 
-Use the original Android signing key to produce an update. Check the package and signer with aapt and apksigner. Prepare Knightspeed-4.0.2.apk and Knightspeed-4.0.2-source.zip in the same folder. From that folder run python /path/to/publish.py with requests installed. The script prompts for RELEASE_KEY and checks both files against fresh public downloads. For a new release update the version in the app, site validation and changelog, and the publishing script before deploying. Rotate the upload secret in Sites if needed. Keep AUTH_PEPPER stable.
+Use the original Android signing key to produce an update. Check the package and signer with aapt and apksigner. Prepare Knightspeed-4.1.apk and Knightspeed-4.1-source.zip in the same folder. From that folder run python /path/to/publish.py with requests installed. The script prompts for RELEASE_KEY and checks both files against fresh public downloads. For a new release update the version in the app, site validation and changelog, and the publishing script before deploying. Rotate the upload secret in Sites if needed. Keep AUTH_PEPPER stable.
 
 ## Player data
 

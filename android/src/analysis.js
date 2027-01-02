@@ -1,7 +1,7 @@
 import { GraduationCap } from "lucide";
 import { drawLine } from "./arrows";
 import { enter } from "./motion";
-import { estimate } from "./rating";
+import { performanceEstimate } from "./rating";
 import { Chess } from "chess.js";
 import { diagram, labels } from "./layout";
 import {
@@ -296,7 +296,6 @@ function stats(list, c) {
   const errors = moves.filter((r) =>
     ["Miss", "Mistake", "Blunder"].includes(r.a.grade),
   );
-  const elo = estimate(list, c);
   const strong =
     precise.find((r) => r.a.reason?.includes("fork") || r.san.endsWith("#")) ||
     precise.find((r) => r.tactic && r.a.grade === "Best") ||
@@ -310,7 +309,6 @@ function stats(list, c) {
   for (const r of moves)
     if (r.tactic) tactics[r.tactic] = (tactics[r.tactic] || 0) + 1;
   return {
-    elo: elo ? "~" + elo : "–",
     avg: n ? Math.round(avg) : "–",
     insight: n ? playerInsight(moves, precise, errors, worst) : "",
     precise: precise.length,
@@ -321,8 +319,11 @@ function stats(list, c) {
   };
 }
 
-export function overview(list, icon) {
-  const [w, b] = ["w", "b"].map((c) => stats(list, c));
+function overview(list, icon, ratings) {
+  const [w, b] = ["w", "b"].map((c) => ({
+    ...stats(list, c),
+    elo: ratings[c].rating ? "~" + ratings[c].rating : "–",
+  }));
   const row = (key, title, color = "") =>
     '<div class="stat ' +
     color +
@@ -711,10 +712,24 @@ const panes = [
   ["stats", "Stats", ChartNoAxesColumn],
   ["grades", "Grades", Flag],
 ];
-function renderStats(host, t, list, icon, inspect, modal) {
+function renderStats(host, t, list, icon, inspect, modal, game) {
+  const ratings = {
+    w: performanceEstimate(list, "w", game),
+    b: performanceEstimate(list, "b", game),
+  };
+  const details = (c) => {
+    const { reason, n, timed } = ratings[c];
+    return (
+      "<p><b>" +
+      names[c] +
+      "</b>  " +
+      (reason || n + " turns" + (timed ? " with clock adjustment" : "")) +
+      "</p>"
+    );
+  };
   const panel = host.querySelector("#reviewStats");
   panel.innerHTML =
-    overview(list, icon) +
+    overview(list, icon, ratings) +
     graph(list) +
     '<div class="highlight"><div class="sidePick">' +
     ["w", "b"]
@@ -734,7 +749,9 @@ function renderStats(host, t, list, icon, inspect, modal) {
   at("metrics").onclick = () =>
     modal(
       "Game stats",
-      "<p>Lichess estimate after 10 scored turns per side. Average error is about 300 points on annotated online games.</p><p>Precise moves match Stockfish or lose under 0.35 pawns.</p><p>Errors count misses, mistakes and blunders.</p><p>100 cp equals one pawn. Average loss caps each move at 500 cp.</p>",
+      details("w") +
+        details("b") +
+        "<p>One game on the Lichess scale. Average error was about 280 points on annotated online games. This cannot establish a FIDE rating.</p><p>Precise moves match Stockfish or lose under 0.35 pawns.</p><p>Errors count misses, mistakes and blunders.</p><p>100 cp equals one pawn. Average loss caps each move at 500 cp.</p>",
     );
   const graphButton = at("advantage");
   if (graphButton)
@@ -875,6 +892,9 @@ let resize;
 export function boardReview({
   list,
   fen,
+  mode,
+  minutes,
+  inc,
   icon,
   mark,
   modal,
@@ -953,7 +973,13 @@ export function boardReview({
     }
     if (t.tab === "board") displayBoard(root, t, list, mark, icon, inspect);
     if (t.tab === "moves") displayPage(root, t, list, mark, inspect);
-    if (t.tab === "stats") renderStats(root, t, list, icon, inspect, modal);
+    if (t.tab === "stats")
+      renderStats(root, t, list, icon, inspect, modal, {
+        mode,
+        fen,
+        minutes,
+        inc,
+      });
     if (t.tab === "grades") {
       const panel = at("grades"),
         html = legend();

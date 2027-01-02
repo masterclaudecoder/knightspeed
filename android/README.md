@@ -1,4 +1,4 @@
-# Knightspeed 4.0.2
+# Knightspeed 4.1
 
 Android 8 or later with an up-to-date Android System WebView. The APK is signed with a local development key. No account or network is required. Games stay on the device unless you explicitly save a replay. Clearing app storage removes local copies.
 
@@ -14,6 +14,8 @@ The opponent uses a separate offline Stockfish 19 Lite worker. Stockfish accepts
 
 ## Learn
 
+To play on a physical board, open an exercise and tap the camera. Set up the pieces to match the diagram, check the corner labels, then tap Start. Use the grid button to compare the position with the camera. Play the moves and mirror any replies on the board. The starting position is confirmed by the player. A covered piece or a large change in angle may require Setup again. Lesson moves stay separate from the live game and clocks.
+
 Learn offers 36 offline exercises in six chapters. Try piece movement, special moves, openings with both colors, tactical ideas, checkmates and endgames. Tap or drag a piece on the practice board. Ask for a hint to find the starting square, then ask again for the move. Practice revisits difficult exercises. Progress stays on this device. Lessons have their own positions and leave your current game and clocks intact.
 
 The chapter trail previews each concept with a miniature diagram. The small boards illustrate the idea on a separate position. Play on the large board. On a compact display, tap the book icon to see the tip. Use the link beside your turn to revisit the earlier example and go back to resume your position.
@@ -24,7 +26,7 @@ Learn → Openings contains six openings and three traps with 24 lines. Play a s
 
 ### My games
 
-Learn → My games builds drills locally from current and saved positions. Use Select games to identify your side in an older game. An analyzed move can qualify if the engine preferred another move and recorded a miss, mistake, blunder or loss of at least 75 centipawns. This excludes the computer’s moves. Reanalyze a game if scores are missing. Compare your move, the reply when available and the stronger move. Related lesson takes you to the matching course concept. Unassisted successes space the next practice dates farther apart. These examples depend on the depth and accuracy of the saved analysis.
+Learn → My games builds drills locally from current and saved positions. Archived games stay out of practice until restored. Use Select games to identify your side in an older game. An analyzed move can qualify if the engine preferred another move and recorded a miss, mistake, blunder or loss of at least 75 centipawns. This excludes the computer’s moves. Reanalyze a game if scores are missing. Compare your move, the reply when available and the stronger move. Related lesson takes you to the matching course concept. Unassisted successes space the next practice dates farther apart. These examples depend on the depth and accuracy of the saved analysis.
 
 In a personal puzzle, the board highlights the previous move. Use Hint for the source square, then Next hint for the destination. After solving, switch between Played, Reply (when available) and Best above the board. Red lines show the checking pieces in a mate. A linked lesson returns to the same comparison and keeps your course bookmark.
 
@@ -65,7 +67,7 @@ See the [vision research](training/research.md), [trial results](training/valida
 
 ## Camera zoom and tracking
 
-Tap Auto over the live preview to choose 1× to 3× digital zoom. The preview and vision pipeline use the same crop. Keep all four corners visible and allow the grid to settle. Return to Auto for automatic framing. Zoom cannot recover detail lost at the sensor.
+Tap Auto over the live preview to change zoom. Phones that expose an ultrawide camera show an extra shortcut below 1× in the camera and lesson setup. Knightspeed queries track capabilities first and can switch to Android Camera2 for wider fields of view. If the lens is unavailable it returns to the default camera. The native fallback uses an in-memory frame buffer and may have lower frame rates. Zoom above 1× is digital. The preview and vision pipeline use the same crop. Keep all four corners visible and allow the grid to settle. Return to Auto for automatic framing. Zoom cannot recover detail lost at the sensor.
 
 If several pieces can reach a destination, the tracker compares each origin against empty squares of matching color before and after the move. Weak transfers can be recovered when a source clears and the destination changes consistently. Synthetic regression cases cover angled H1 and A8 views, a low-contrast white piece and competing queen and pawn origins. This does not guarantee accuracy with other pieces, actual shadows or heavy occlusion.
 
@@ -153,7 +155,7 @@ A finished game starts a deeper review automatically. Open Analysis to see progr
 
 The 12 indicators use local rules. For live play, Stockfish first compares two lines three plies below the selected depth, then searches one line at the requested depth. The preliminary gap is used only if the two searches agree on the best move. This can change recommendations and grades. Review compares both lines at full depth. Sacrifices, tactical motifs and missed advantages are estimated. Book covers a small built-in opening repertoire. Tap a category in Analysis for its definition and moves. Grades can differ from other services. Tactics include geometric forks, checks, captures and special moves. Open Insights & tactics for each side’s patterns and tap a move for details. The explanations use the engine's preferred move and reply.
 
-A game-level Lichess estimate appears after ten scored turns for that player. It compares consecutive evaluations at the same depth and engine edition. A full review gives more consistent inputs. The estimate has substantial uncertainty, especially for short games, unusual starting positions and very strong or weak players. It cannot establish a FIDE rating.
+A single-game Lichess performance estimate appears after ten scored turns for that player, excluding White’s first move. It accounts for the time control when the clock runs, early mistakes and how much each move changes the advantage. The Stats info button explains missing estimates. Suggest games, computer players, custom positions and incomplete analysis are excluded. [Validation on annotated online games](training/validation.md#rating-estimate) found an average error of 280 points with time controls and 289 without. Over-the-board results may differ. This cannot establish a FIDE rating.
 
 See [recording trials and rating evaluation](training/validation.md) for measurements and limitations.
 

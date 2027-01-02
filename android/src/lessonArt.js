@@ -1,3 +1,23 @@
+import {
+  ChessBishop,
+  ChessKing,
+  ChessKnight,
+  ChessPawn,
+  ChessQueen,
+  ChessRook,
+} from "lucide";
+
+const symbols = {
+  B: ChessBishop,
+  K: ChessKing,
+  N: ChessKnight,
+  P: ChessPawn,
+  Q: ChessQueen,
+  R: ChessRook,
+};
+export function pieceMark(piece, icon) {
+  return icon(symbols[piece.toUpperCase()], 26);
+}
 // Small, independent examples. Coordinates run from a1 to e5 in the inset.
 const cards = {
   pawns: [
@@ -271,33 +291,16 @@ export function concept(task) {
       )
       .join("") +
     "</span>";
-  return { title, tip, art };
+  return { title, tip, art, piece: men[0] };
 }
-// Faceted wooden pieces on the chapter podium. The centre piece changes with the lesson theme.
-const shapes = {
-  P: "M16 40Q22 36 22 26A10 10 0 1 1 34 26Q34 36 40 40Z",
-  B: "M15 40Q21 35 21 29C9 22 20 12 28 4L32 9 25 20 35 12Q46 23 35 29Q35 36 41 40Z",
-  R: "M14 40Q20 34 19 20L13 16V5H20V11H25V5H31V11H36V5H43V16L37 20Q36 34 42 40Z",
-  Q: "M15 40Q20 35 19 28L10 10 22 18 28 3 34 18 46 10 37 28Q36 35 41 40Z",
-  K: "M15 40Q22 34 19 28C3 9 20 11 26 17V11H21V7H26V2H30V7H35V11H30V17C36 11 53 9 37 28Q34 34 41 40Z",
-  N: "M10 40Q12 32 25 20L13 25 6 19 20 7 19 2Q43 6 44 40H29Q38 28 25 15Q32 24 20 40ZM16 15 22 12 19 16Z",
-};
+
+// Use the same piece silhouettes as the board, including on chapter covers.
 export function vignette(i) {
   const trio = ["PNB", "RKP", "PBP", "NQR", "QKR", "KPP"][i];
   return (
     '<div class="vignette" aria-hidden="true"><div></div>' +
     [...trio]
-      .map((p, j) => {
-        const [light, mid, dark] = [
-          ["#f2ca78", "#d89f4a", "#996730"],
-          ["#fff6d8", "#dfd0a6", "#b7a982"],
-          ["#302e29", "#23211e", "#13130f"],
-        ][j];
-        return `<svg viewBox="0 0 56 56"><defs><clipPath id="cut${j}"><path clip-rule="evenodd" d="${shapes[p]}"/></clipPath></defs>
-   <g clip-path="url(#cut${j})"><path fill="${light}" d="M0 0H56V42H0Z"/><path fill="${mid}" d="M31 0Q41 23 24 44H56V0Z"/>
-   <path fill="${dark}" d="M49 0 33 42H56V0Z"/></g>
-   <path fill="${mid}" d="M13 40H43L47 48H9Z"/><path fill="${light}" d="M13 40H32L27 48H9Z"/><path fill="${dark}" d="M9 48H47L49 52H7Z"/></svg>`;
-      })
+      .map((p, j) => '<img alt="" src="' + (j === 1 ? "w" : "b") + p + '.png">')
       .join("") +
     "</div>"
   );

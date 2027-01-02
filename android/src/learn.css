@@ -43,7 +43,7 @@
   font-weight: 900;
 }
 #learn .starCount svg,
-#learn .lessonRow.passed svg:first-child {
+#learn .lessonRow.passed > span:first-child svg {
   color: #f3c567;
 }
 #learn .starCount svg {
@@ -615,20 +615,20 @@
   background: repeating-conic-gradient(#ded39e 0 25%, #849950 0 50%) 0 0/40% 40%;
   box-shadow: -7px 9px #544932;
 }
-#learn .vignette svg {
+#learn .vignette img {
   position: absolute;
   bottom: 32%;
   left: -3%;
   width: 39%;
   filter: drop-shadow(0 5px 2px #201d1a70);
 }
-#learn .vignette svg:nth-child(3) {
+#learn .vignette img:nth-child(3) {
   width: 53%;
   left: 19%;
   bottom: 22%;
   z-index: 1;
 }
-#learn .vignette svg:last-child {
+#learn .vignette img:last-child {
   width: 39%;
   left: 53%;
   bottom: 40%;
@@ -671,7 +671,7 @@
   background: #9cd35a;
   color: #26381c;
 }
-#learn.chapter .lessonRow.upNext svg:first-child {
+#learn.chapter .lessonRow.upNext > span:first-child svg {
   fill: currentColor;
 }
 #learn.chapter .lessonRow.upNext b {
@@ -802,7 +802,13 @@
 }
 #learn .studyLayout {
   --space: clamp(7px, 1.4cqh, 14px);
-  --board: min(100cqw, max(205px, 100cqh - 303px));
+  /* Use the same space budget as the analysis panel. The diagram does
+     not move as a tip, an explanation or a camera prompt changes. */
+  --panel: calc(100cqh - 117px);
+  --board: min(
+    100cqw,
+    max(196px, var(--panel) - 66px - clamp(130px, var(--panel) * 0.27, 162px))
+  );
   display: grid;
   height: calc(100% - 50px);
   grid-template-rows: 42px var(--board) minmax(0, 1fr);
@@ -993,7 +999,6 @@
 }
 @container (max-height:605px) {
   #learn .studyLayout {
-    --board: min(100cqw, max(205px, 100cqh - 276px));
     --space: 6px;
   }
   #learn .studyRead {
@@ -1026,12 +1031,14 @@
 }
 @container (min-width:540px) and (min-aspect-ratio:9/10) {
   #learn .studyLayout {
-    grid-template-columns: minmax(0, 1fr) clamp(244px, 40%, 392px);
+    grid-template-columns: minmax(0, 1fr) clamp(254px, 40%, 355px);
     grid-template-rows: 42px minmax(0, 1fr);
-    column-gap: clamp(12px, 2.5cqw, 24px);
+    column-gap: 14px;
   }
   #learn .studyLayout .lessonSpace {
     grid-area: 1/1/3/2;
+    height: var(--panel);
+    align-self: center;
   }
   #learn .studyLayout .studyTurn {
     grid-area: 1/2;
@@ -1040,7 +1047,8 @@
     grid-area: 2/2;
   }
   #learn .studyLayout .lessonGrid {
-    justify-self: end;
+    justify-self: center;
+    align-self: center;
   }
   #learn .studyLayout .goalStrip .goal {
     gap: 4px;
@@ -1083,8 +1091,185 @@
     gap: 7px;
   }
 }
-@container (min-width:521px) and (max-aspect-ratio:9/10) {
+@media (max-height: 675px) {
   #learn .studyLayout {
-    --board: min(100cqw, 100cqh - 315px);
+    --panel: calc(100cqh - 104px);
   }
+}
+@container (max-height:509px) and (max-width:529px) {
+  #learn .studyLayout {
+    --board: min(100cqw, max(196px, var(--panel) - 181px));
+  }
+}
+#learn .realGuide,
+#learn .physicalBar ~ .studyInfo .touchGuide {
+  display: none;
+}
+#learn .physicalBar ~ .studyInfo .realGuide {
+  display: inline;
+}
+#learn.chapter .lessonRow .pieceMark {
+  display: grid;
+  place-items: center;
+  grid-template: 1fr / 1fr;
+  width: 44px;
+  height: 44px;
+  background: #373731;
+  color: #e7e5d7;
+  border-radius: 11px;
+}
+#learn.chapter .lessonRow.upNext .pieceMark {
+  background: #414538;
+  color: #bce58a;
+}
+#learn .studyLayout .studyRead {
+  flex: 1 1 auto;
+  background: #302f2b;
+  border-radius: 15px;
+  padding: clamp(10px, 1.9cqh, 16px);
+}
+#learn .playPath .coachIdea,
+#learn .playPath .moveReasons {
+  background: transparent;
+  padding: 0;
+  margin-top: 12px;
+}
+#learn .studyInfo .courseTools,
+#learn .studyInfo .bookTools,
+#learn .studyInfo .repTools {
+  min-height: 44px;
+}
+#learn .studyLayout .courseTools .hint {
+  min-width: 40%;
+}
+@container (min-width:540px) and (min-aspect-ratio:9/10) {
+  #learn .studyLayout .studyRead {
+    flex: 0 1 auto;
+    font-size: var(--body);
+    line-height: 1.35;
+  }
+  #learn .studyLayout .studyInfo {
+    align-self: start;
+    max-height: 100%;
+  }
+  #learn .studyLayout .coachIdea {
+    flex-direction: column;
+  }
+  #learn .studyLayout .coachIdea .sketch {
+    width: min(120px, 24cqh);
+  }
+}
+@container (max-height:440px) {
+  #learn .studyLayout .studyRead {
+    padding: 8px;
+    font-size: 13px;
+  }
+}
+#learn:is(.lesson, .openingStudy, .drill) .courseHead h2 {
+  overflow: hidden;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+#learn .physicalToggle,
+#learn .physicalBar button {
+  min-height: 42px;
+  min-width: 42px;
+  padding: 0;
+  gap: 5px;
+  flex: none;
+  color: #bce987;
+}
+#learn .physicalToggle[aria-pressed="true"] {
+  background: #425634;
+}
+#learn .physicalBar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#learn .physicalBar + .studyTurn {
+  display: none;
+}
+#learn .physicalBar span {
+  flex: 1;
+  line-height: 1.12;
+  font-size: var(--caption);
+  font-weight: 800;
+}
+#learn .physicalBar [data-use-board],
+#learn .physicalBar [data-resync] {
+  background: #91bf52;
+  color: #182210;
+  padding: 0 10px;
+  font-size: var(--caption);
+}
+#learn .physicalBar [data-resync] {
+  background: #3a3834;
+  color: #f6f5ee;
+}
+#learn .lessonSpace {
+  position: relative;
+}
+#learn .physicalPreview {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #171713;
+  border-radius: 12px;
+  overflow: hidden;
+  z-index: 5;
+  animation: lessonCameraIn 0.18s ease-out;
+}
+#learn .physicalPreview video,
+#learn .physicalPreview canvas {
+  grid-area: 1/1;
+  position: absolute;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+}
+#learn .physicalPreview video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+#learn .physicalPreview canvas {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  touch-action: none;
+}
+@keyframes lessonCameraIn {
+  from {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #learn .physicalPreview {
+    animation: none;
+  }
+}
+@container (max-width:360px) {
+  #learn .physicalBar button {
+    min-width: 38px;
+  }
+  #learn .physicalBar [data-use-board] svg {
+    display: none;
+  }
+}
+
+@media (max-height:430px) and (min-width:570px) {
+  #learn .studyLayout { --panel:calc(100cqh - 92px) }
+}
+#learn .physicalPreview .lessonLens {
+  position:absolute;
+  right:8px;
+  bottom:8px;
+  border-radius:20px;
+  min-height:40px;
+  background:#1c1c19ec;
+  color:var(--green);
 }

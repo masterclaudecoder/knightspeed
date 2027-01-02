@@ -862,6 +862,30 @@ async function reports(admin, key) {
 function changes() {
   const versions = [
     [
+      "4.1",
+      [
+        "Real-board play for lessons, openings and practice from your games",
+        "Wide lens controls on supported Android cameras",
+        "Player names in linked account settings",
+      ],
+      [
+        "Matching board sizes in lessons and Analysis",
+        "Settings sections expand without sliding their contents sideways",
+        "History actions follow the swipe and close the gap after a game leaves",
+        "Restoring an archived game brings its exercises back to My games",
+      ],
+      [
+        "Board clocks share one row on phones",
+        "Lesson icons and coaching panels follow the Analysis layout",
+        "Dialogs and page changes use softer transitions that respect reduced motion",
+        "Game ratings use a new fit with clock data and an uncertainty range",
+      ],
+      [
+        "Archived games from personal practice",
+        "Player rating estimates for assisted Suggest games",
+      ],
+    ],
+    [
       "4.0.2",
       [
         "Bounce gives check a soft double tap and checkmate three descending taps",

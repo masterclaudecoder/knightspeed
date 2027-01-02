@@ -87,6 +87,7 @@ const assert = require("node:assert/strict"),
       [
         game(),
         special,
+        { ...game("w"), archived:true, date:"Not in My games" },
         {
           ...game(),
           mySide: "w",

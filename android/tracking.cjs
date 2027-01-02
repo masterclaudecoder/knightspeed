@@ -17,8 +17,22 @@ const rows = Array.from({ length: 21 }, (_, i) => ({
   a: { eval: -100 * Math.floor(i / 2) },
 }));
 assert.equal(lib.estimate(rows.slice(0, 20), "w"), null);
-assert.equal(lib.estimate(rows, "w"), 700);
-assert.equal(lib.estimate(rows, "b"), 1900);
+assert(lib.estimate(rows, "w") < lib.estimate(rows, "b"));
+assert.equal(lib.estimate(rows, "w", { mode: "suggest" }), null);
+assert.equal(lib.estimate(rows, "w", { fen: "8/8/8/8/8/8/k7/7K w - - 0 1" }), null);
+const rated = rows.map((r, i) => ({
+  ...r,
+  cpu: r.color === "b",
+  time: { w: 60000 - 500 * i },
+  a: { ...r.a, depth: i % 2, before: rows[i-1]?.a.eval },
+}));
+assert.equal(lib.estimate(rated, "b"), null);
+assert.equal(lib.estimate(rated, "w"), lib.estimate(rows, "w"));
+assert.equal(lib.estimate(rows, "w", { minutes: 3 }), lib.estimate(rows, "w"));
+assert(lib.estimate(rated, "w", { minutes: 3 }) > lib.estimate(rated, "w", { minutes: 10 }));
+assert.equal(lib.estimate(rated, "w", { minutes: 3, inc: 12 }), lib.estimate(rated, "w", { minutes: 10 }));
+delete rated[4].a.before;
+assert.equal(lib.estimate(rated, "w"), null);
 rows[8].a = null;
 assert.equal(lib.estimate(rows, "w"), null);
 const game = new Chess();

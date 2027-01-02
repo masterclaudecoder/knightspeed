@@ -172,8 +172,18 @@ DEBUG=1 node training/replay.cjs path/to/frames 10 full 1
 
 The training script reads the first 32 MiB of decompressed PGNs from each monthly [Lichess standard rated database](https://database.lichess.org/) for January through May 2024. The local input prefixes were 16,000,001 compressed bytes per month. It takes annotated games with matching clock and evaluation counts, drops custom starting positions, and requires at least ten scored turns on the side being evaluated. Each player in a game contributes at most one observation. Players may appear in multiple months.
 
-January through April supplied 6,632 player performances for least-squares fitting. Features include log-scaled centipawn loss, fractions of large errors, early losses and a capped move count. The fitted coefficients ship with the app. No PGNs or player names ship with it.
+January through April supplied 6,632 player performances for least-squares fitting. Features include changes in a bounded advantage score, the proportion of early errors, how long the game stayed close, move count and time control. The time feature uses the base time plus 40 increments, bounded between 3 and 10 minutes to limit extrapolation. For games without a running clock the app substitutes the training mean of that feature. The fitted coefficients ship with the app. No PGNs or player names ship with it.
 
-On 1,756 held-out May player performances, mean absolute error dropped from 327.3 points for the previous formula to 295.0 points. Median absolute error dropped from 285 to 246.5. The 90th percentile of the new error was 607 points. Both formulas used the same consecutive annotated evaluation differences, capped at 500 centipawns. This compares the formulas on existing Lichess annotations. Fresh mobile Stockfish searches and over-the-board play can yield different errors. The model pulls extreme estimates toward the middle.
+The following results use 1,756 held-out May player performances and ratings rounded to the nearest 50 points. All rows use the same annotated positions.
+
+| Model | Mean absolute error | Median absolute error | 90th percentile error |
+| --- | ---: | ---: | ---: |
+| Previous centipawn model | 295.0 | 246.5 | 607 |
+| Current with time control | 280.1 | 230.5 | 587 |
+| Current with time control withheld | 288.6 | 244.0 | 585 |
+
+These are single-game estimates on the Lichess scale. Time controls correlate with the player pool as well as time pressure. The prefix samples may be unrepresentative. Fresh mobile Stockfish searches and over-the-board play can yield different errors. The model pulls extreme estimates toward the middle.
+
+The app uses the before and after evaluations from the same move search whenever available. Legacy games fall back to adjacent scores only if depth, edition and engine match. It skips White’s opening move, which lacks an annotated starting evaluation in the training data. It withholds estimates for incomplete analysis, nonstandard starting positions, Suggest games and computer players.
 
 To reproduce, install NumPy and zstandard, then run `python training/rating.py 2024-0{1,2,3,4,5}.zst` in Bash with the monthly files in order.

@@ -88,7 +88,7 @@ async function mcp(r, e) {
   if (v.method === "initialize")
     return rpc({
       protocolVersion: v.params.protocolVersion,
-      serverInfo: { name: "Knightspeed", version: "4.0.2" },
+      serverInfo: { name: "Knightspeed", version: "4.1" },
       capabilities: { tools: {} },
     });
   if (v.method === "tools/list")
@@ -216,7 +216,7 @@ async function publish(r, e) {
       count === Math.ceil(size / partSize) &&
       count <= 64 &&
       count > 0 &&
-      version === "4.0.2",
+      version === "4.1",
   );
   const latest = fileKey(kind);
   const current = await b.head(latest);
@@ -496,6 +496,13 @@ async function handle(r, e, ctx) {
     ).first();
     check(device, 401, "Pair again");
     const v = await body(r, p === "/api/device/report" ? 430000 : 104000);
+    if (p === "/api/device/profile") {
+      const profile = await q(
+        "SELECT name FROM profiles WHERE owner=?",
+        device.owner,
+      ).first();
+      return json({ ok: true, name: profile?.name || "" });
+    }
     if (p === "/api/device/game")
       return json(await saveGame(e, device.owner, v));
     if (p === "/api/device/report") {

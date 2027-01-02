@@ -1,10 +1,10 @@
 {
   "name": "knightspeed",
-  "version": "4.0.2",
+  "version": "4.1.0",
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node tracking.cjs && node lattice.cjs && node classifier.cjs && node test.cjs && node camera.cjs && node far.cjs && node far.cjs --h1 && node far.cjs --h1 --bot && node rally.cjs && node motion.cjs && node wood.cjs && node rotation.cjs && node sizes.cjs && node sound.cjs && node mix.cjs && node king.cjs && node gestures.cjs && node cloud-ui.cjs && node opponent.cjs && node notation.cjs && node review.cjs && node learn.cjs && node openings.cjs && node personal.cjs && node voice.cjs",
+    "test": "node tracking.cjs && node lattice.cjs && node classifier.cjs && node test.cjs && node camera.cjs && node far.cjs && node far.cjs --h1 && node far.cjs --h1 --bot && node rally.cjs && node motion.cjs && node wood.cjs && node rotation.cjs && node sizes.cjs && node sound.cjs && node mix.cjs && node king.cjs && node gestures.cjs && node cloud-ui.cjs && node opponent.cjs && node notation.cjs && node review.cjs && node learn.cjs && node openings.cjs && node personal.cjs && node physicalLesson.cjs && node polish.cjs && node lenses.cjs && node voice.cjs",
     "build": "bash build.sh",
     "web": "bash web.sh"
   },

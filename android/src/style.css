@@ -1836,7 +1836,7 @@ dialog h2 .mini ~ button {
 @keyframes slideIn {
   from {
     opacity: 0;
-    transform: translateX(var(--travel));
+    transform: translateY(var(--travel));
   }
   to {
     opacity: 1;
@@ -1846,14 +1846,14 @@ dialog h2 .mini ~ button {
 @keyframes slideAway {
   to {
     opacity: 0;
-    transform: translateX(calc(-0.65 * var(--travel)));
+    transform: translateY(calc(-0.45 * var(--travel)));
   }
 }
 .historyTabs,
 .record,
 .gameFace,
 .gameActions,
-.gameFace [data-index],
+.gameFace :is([data-index],.departedGame),
 .record small,
 .current button {
   display: flex;
@@ -1909,14 +1909,14 @@ dialog h2 .mini ~ button {
   padding: 0 12px;
   min-height: 72px;
 }
-.record [data-index] {
+.record :is([data-index],.departedGame) {
   justify-content: space-between;
   flex: 1;
   text-align: left;
   gap: 4px;
   font-size: var(--body);
 }
-.record [data-index] span:nth-child(2) small {
+.record :is([data-index],.departedGame) span:nth-child(2) small {
   justify-content: end;
 }
 .record small {
@@ -2453,9 +2453,7 @@ dialog:has(#preferences)[open] {
     min-height: 35px;
   }
 }
-#reviewBoard {
-  margin: 4px auto 16px;
-}
+
 .analysisGrid {
   display: grid;
   grid-template-columns: repeat(8, 1fr);
@@ -2513,16 +2511,6 @@ dialog:has(#preferences)[open] {
   margin: 7px 0;
 }
 @media (min-width: 570px) {
-  #reviewBoard {
-    display: grid;
-    grid-template-columns: 1.25fr 1fr;
-    gap: 10px;
-    align-items: center;
-    grid-template-rows: 1fr auto;
-  }
-  #reviewBoard .reviewDiagram {
-    grid-row: 1/3;
-  }
   #lesson {
     grid-column: 2;
     grid-row: 1;

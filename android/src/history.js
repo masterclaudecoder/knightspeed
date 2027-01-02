@@ -21,10 +21,7 @@ function swipe(row, closeOther) {
   const width = () => actions.offsetWidth;
   function place(x) {
     face.style.transform = "translate3d(" + x + "px,0,0)";
-    actions.style.setProperty(
-      "--offset",
-      Math.max(0, width() + x) * 0.28 + "px",
-    );
+    actions.style.setProperty("--offset", Math.max(0, width() + x) + "px");
   }
   function snap(on) {
     open = on;
@@ -141,6 +138,20 @@ export function gameList(
     "<small>" +
     game.rows.length +
     " plies</small></span></button>";
+  const last = root.querySelector(".records");
+  const same = last?.dataset.archive === String(archived);
+  const old = new Map();
+  if (same)
+    for (const row of last.querySelectorAll(".saved")) old.set(row.game, row);
+  const removed = [...old].find(
+    ([g]) => !items.includes(g) || !!g.archived !== archived,
+  )?.[1];
+  const box = removed?.getBoundingClientRect();
+  const positions = new Map();
+  if (removed)
+    for (const [g, row] of old)
+      positions.set(g, row.getBoundingClientRect().top);
+  const scroll = root.scrollTop;
   root.innerHTML =
     '<h2>History<button id="plus" aria-label="New game">' +
     icon(Plus) +
@@ -187,7 +198,14 @@ export function gameList(
         enter(root.querySelector(".records"), i ? 1 : -1);
       }),
   );
+  const records = root.querySelector(".records");
+  records.dataset.archive = String(archived);
   const saved = root.querySelectorAll(".saved");
+  root.scrollTop = same ? scroll : 0;
+  const animate =
+    removed &&
+    box.height &&
+    !matchMedia("(prefers-reduced-motion: reduce)").matches;
   function closeOther(row) {
     saved.forEach((node) => {
       if (node !== row) node.closeRow?.();
@@ -196,9 +214,48 @@ export function gameList(
   for (const row of saved) {
     const game =
       items[Number(row.querySelector("[data-index]").dataset.index) - 1];
+    row.game = game;
+    if (animate && positions.has(game)) {
+      const delta = positions.get(game) - row.getBoundingClientRect().top;
+      if (Math.abs(delta) > 1)
+        row.animate(
+          [{ transform: "translateY(" + delta + "px)" }, { transform: "none" }],
+          {
+            duration: 290,
+            delay: 35,
+            fill: "backwards",
+            easing: "cubic-bezier(.25,.78,.26,1)",
+          },
+        );
+    }
     swipe(row, closeOther);
     row.querySelector(".store").onclick = () => mutate("store", game);
     row.querySelector(".erase").onclick = () => mutate("delete", game);
+  }
+  if (animate) {
+    // Animate the outgoing row separately so the new list is immediately usable.
+    const ghost = removed.cloneNode(true);
+    ghost.inert = true;
+    ghost.className = "record departing";
+    const gameButton = ghost.querySelector("[data-index]");
+    gameButton.className = "departedGame";
+    gameButton.removeAttribute("data-index");
+    const base = records.getBoundingClientRect();
+    Object.assign(ghost.style, {
+      top: box.top - base.top + "px",
+      width: box.width + "px",
+      height: box.height + "px",
+    });
+    records.append(ghost);
+    const animation = ghost.animate(
+      [
+        { opacity: 1, transform: "scale(1)" },
+        { opacity: 0, transform: "scale(.92,.54)" },
+      ],
+      { duration: 195, easing: "cubic-bezier(.22,.62,.34,1)" },
+    );
+    animation.onfinish = () => ghost.remove();
+    if (!saved.length) enter(records.querySelector(":scope > small"));
   }
   root
     .querySelectorAll("[data-index]")

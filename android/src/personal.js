@@ -205,6 +205,7 @@ export function personal(host, icon, exit, ctx) {
     turn;
   const games = () => ctx.games().filter((g) => g.rows.length);
   const back = () => {
+    if (ctx.physical?.close()) return true;
     if (page === "home") exit();
     else home();
     return true;
@@ -218,6 +219,7 @@ export function personal(host, icon, exit, ctx) {
     extra +
     "</div>";
   function mount(kind, html) {
+    ctx.physical?.close();
     ++token;
     stopVoice();
     page = kind;
@@ -594,6 +596,7 @@ export function personal(host, icon, exit, ctx) {
       text +
       "</button>";
     function paint() {
+      ctx.physical?.update(board, attempt, pending || promo, finished);
       const guide = shown && explain(shown);
       const preview = shown ? new Chess(shown.after) : board;
       const ok = picked

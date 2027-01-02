@@ -1,3 +1,4 @@
+import { pieceMark } from "./lessonArt";
 import { lessonCue } from "./sound";
 import { Chess } from "chess.js";
 import {
@@ -124,7 +125,7 @@ function read() {
     return {};
   }
 }
-export function openings(host, icon, exit, familyId) {
+export function openings(host, icon, exit, familyId, physical) {
   const direct = families.find((f) => f.id === familyId);
   const state = read();
   const $ = (s) => host.querySelector(s);
@@ -186,6 +187,7 @@ export function openings(host, icon, exit, familyId) {
     lastSpoken = "";
   }
   function back() {
+    if (physical?.close()) return true;
     if (promo) {
       promo = null;
       paint();
@@ -196,6 +198,7 @@ export function openings(host, icon, exit, familyId) {
     return true;
   }
   function page(markup, direction = 1) {
+    physical?.close();
     host.innerHTML = markup;
     host.scrollTop = 0;
     enter(host, direction, 10);
@@ -265,13 +268,12 @@ export function openings(host, icon, exit, familyId) {
         '</div><div class="bookRows">' +
         selected
           .map((f) => {
-            const rec = state[f.id] || {},
-              c = rec.player || f.color;
+            const rec = state[f.id] || {};
             return (
               '<div class="bookRow"><button data-family="' +
               f.id +
               '"><span class="bookMark">' +
-              image(c, marks[families.indexOf(f)]) +
+              pieceMark(marks[families.indexOf(f)], icon) +
               "</span><span><b>" +
               f.title +
               "</b><small>" +
@@ -636,6 +638,7 @@ export function openings(host, icon, exit, familyId) {
   }
   function paint() {
     if (!active || !group) return;
+    physical?.update(board, attempt, lock || promo, finished);
     const line = history(),
       last = line.at(-1),
       n = line.length,

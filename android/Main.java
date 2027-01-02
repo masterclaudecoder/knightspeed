@@ -9,6 +9,7 @@ import android.Manifest;
 import android.hardware.*;
 public class Main extends Activity implements SensorEventListener {
  SensorManager sensors;
+ WideCamera wide;
  Sensor accel,gyro;
  float ax,ay,az;
  long lastShake;
@@ -76,6 +77,7 @@ public class Main extends Activity implements SensorEventListener {
       HapticFeedbackConstants.VIRTUAL_KEY:HapticFeedbackConstants.KEYBOARD_TAP);
    });
   }
+  @JavascriptInterface public String accountName(){return prefs.getString("name","");}
   @JavascriptInterface public boolean paired(){return prefs.contains("device");}
   @JavascriptInterface public void visit(){
    runOnUiThread(()->{
@@ -84,7 +86,7 @@ public class Main extends Activity implements SensorEventListener {
    });
   }
   @JavascriptInterface public void post(int id,String action,String data){
-   if(data==null||data.length()>("report".equals(action)?430000:100000)||action==null||!action.matches("pair|guest|native-login|native-register|privacy|report|game|unlink"))return;
+   if(data==null||data.length()>("report".equals(action)?430000:100000)||action==null||!action.matches("pair|guest|native-login|native-register|profile|privacy|report|game|unlink"))return;
    network.execute(()->{
     final boolean auth=action.startsWith("native-"), pair=auth||"pair".equals(action), open=pair||action.equals("guest");
     String message="Connection failed";
@@ -104,15 +106,16 @@ public class Main extends Activity implements SensorEventListener {
      int code=c.getResponseCode();
      if(code==200){
       StringBuilder body=new StringBuilder();
-      try(java.io.InputStream in=c.getInputStream()){
+      try(java.io.Reader in=new java.io.InputStreamReader(c.getInputStream(),"UTF-8")){
        int b;while((b=in.read())!=-1&&body.length()<1000)body.append((char)b);
       }
       org.json.JSONObject response=new org.json.JSONObject(body.toString());
       if(response.getBoolean("ok")){
        if(pair){
         String key=response.getString("key");
-        if(!key.matches("[a-f0-9-]{72}")||!prefs.edit().putString("device",key).commit())throw new java.io.IOException();
+        if(!key.matches("[a-f0-9-]{72}")||!prefs.edit().putString("device",key).putString("name",auth?new org.json.JSONObject(data).optString("name",""):"").commit())throw new java.io.IOException();
        }
+       if("profile".equals(action))prefs.edit().putString("name",response.getString("name")).commit();
        message="";
       }
      }else if(code==401){
@@ -144,6 +147,7 @@ public class Main extends Activity implements SensorEventListener {
   getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   page=new WebView(this);
   page.setHapticFeedbackEnabled(true);
+  wide=new WideCamera(this);page.addJavascriptInterface(wide,"KnightLens");
   page.addJavascriptInterface(new Cloud(),"KnightCloud");
   page.addJavascriptInterface(new LogWriter(),"KnightLogs");
   android.widget.FrameLayout container=new android.widget.FrameLayout(this);
@@ -160,6 +164,7 @@ public class Main extends Activity implements SensorEventListener {
    public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return true;}
    public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
     String u=r.getUrl().toString();
+    if(u.equals(origin+"wide-frame"))return wide.frame();
     if(u.startsWith(origin)) try{
      String n=r.getUrl().getPath().substring(1);
      String type=(n.endsWith(".onnx")||n.endsWith(".data"))?"application/octet-stream":n.endsWith(".js")?"application/javascript":n.endsWith(".wasm")?"application/wasm":n.endsWith(".png")?"image/png":n.endsWith(".woff2")?"font/woff2":n.endsWith(".css")?"text/css":"text/html";
@@ -190,9 +195,10 @@ public class Main extends Activity implements SensorEventListener {
   pending=null;
  }
  public void onRequestPermissionsResult(int code,String[] p,int[] result){resolve();}
- protected void onPause(){if(sensors!=null)sensors.unregisterListener(this);sampled=false;if(pending==null)page.evaluateJavascript("window.suspendGame?.()",null);page.onPause();super.onPause();}
+ protected void onPause(){wide.foreground(false);if(sensors!=null)sensors.unregisterListener(this);sampled=false;if(pending==null)page.evaluateJavascript("window.suspendGame?.()",null);page.onPause();super.onPause();}
  protected void onResume(){
   super.onResume();
+  wide.foreground(true);
   page.onResume();
   if(accel!=null)sensors.registerListener(this,accel,SensorManager.SENSOR_DELAY_GAME);
   if(gyro!=null)sensors.registerListener(this,gyro,SensorManager.SENSOR_DELAY_GAME);

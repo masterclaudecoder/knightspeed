@@ -54,7 +54,7 @@
   font-size: var(--caption);
   font-weight: 700;
 }
-#learn .bookRow button:first-child svg {
+#learn .bookRow button:first-child > svg {
   margin-left: auto;
   color: #bde68a;
 }
@@ -75,23 +75,8 @@
   height: 46px;
   flex: none;
   border-radius: 11px;
-  background: conic-gradient(
-    #8fa66d 25%,
-    #6c884a 0 50%,
-    #8fa66d 0 75%,
-    #6c884a 0
-  );
-}
-#learn .bookRow:nth-child(2n) .bookMark {
-  background: conic-gradient(
-    #dbc79c 25%,
-    #bfa478 0 50%,
-    #dbc79c 0 75%,
-    #bfa478 0
-  );
-}
-#learn .bookMark img {
-  width: 85%;
+  background: #414538;
+  color: #bce58a;
 }
 #learn [data-mix] {
   width: 100%;

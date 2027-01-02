@@ -74,7 +74,7 @@ export function logSettings(host, position) {
     flush();
     const data = JSON.stringify({
       app: "Knightspeed",
-      version: "4.0.2",
+      version: "4.1",
       entries,
     });
     if (window.KnightLogs) return window.KnightLogs.save(data);

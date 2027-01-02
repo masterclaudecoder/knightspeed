@@ -58,6 +58,7 @@ const solutions = lessons.map((t) => {
       page.evaluate(() => JSON.parse(localStorage["knightspeed.course.v1"]));
     await page.goto("http://127.0.0.1:3123");
     await click("nav button:nth-child(5)");
+    await page.waitForSelector("[data-openings]");
     assert(await page.isVisible("[data-openings]"));
     assert(await page.isVisible("[data-personal]"));
     for (const [width, height] of [
