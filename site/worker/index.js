@@ -269,12 +269,12 @@ async function githubDownload(file) {
   const name = "Knightspeed-" + version + ".apk";
   const url =
     "https://github.com/" + repo + "/releases/download/" + tag + "/" + name;
-  // Verified by downloading the public v4.0.1 asset and comparing its SHA-256
+  // Verified by downloading the public v4.0.2 asset and comparing its SHA-256
   // with the signed local APK. A new build falls through to the live check.
   if (
-    version === "4.0.1" &&
-    file.size === 156449341 &&
-    id === "2c078bfabb1bb4dee6d1c0b089bb72875f2fda355b6d0bf7679a6366b63fdb90"
+    version === "4.0.2" &&
+    file.size === 156322365 &&
+    id === "8ad869c79a4a8bdd9e91dfd987f471545e451714de0dfbf92b8e9837484599b6"
   )
     return url;
   if (
